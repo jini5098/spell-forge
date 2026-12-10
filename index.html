@@ -3005,7 +3005,7 @@ const Game = {
   /* ---------- enemies ---------- */
   spawnEnemy(type, x, y, elite) {
     const d = ENEMY[type] || ENEMY.slime;
-    const scale = 1 + G.time / 72;
+    const scale = 1 + G.time / 58 + Math.pow(G.time / 150, 1.35);
     const tint = STAGES[this.stage].spawnTint;
     const col = tint ? mixHex(d.color, tint, 0.3) : d.color;
     const e = {
@@ -3027,7 +3027,7 @@ const Game = {
     const a = rnd(TAU);
     const x = clamp(this.px + Math.cos(a) * 230, 140, MAP - 140);
     const y = clamp(this.py + Math.sin(a) * 230, 140, MAP - 140);
-    const hp = def.hp * (1 + G.time / 300);
+    const hp = def.hp * (1 + G.time / 210 + Math.pow(G.time / 200, 1.5));
     const e = {
       id: this.uid++, type: 'boss', x, y, r: 50, color: def.color, ring: def.ring, bossIdx: def.shape,
       hp, maxhp: hp, spd: 42, dmg: 26, xp: 45, flash: 0, ph: 0, boss: true, name: def.name,
