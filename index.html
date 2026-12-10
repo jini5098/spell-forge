@@ -3941,187 +3941,365 @@ function drawEnemies() {
   }
 }
 
+/* ============================================================
+   v3 silhouette — ONE construction for the hero and every monster
+   ------------------------------------------------------------
+   · round head : a disc whose lower arc sits *inside* the cloth
+   · robe       : one long skirt from the shoulders to the hem, no legs
+   · head and robe share one fill gradient and one rim stroke, so the
+     two read as a single blob and no neck is ever visible
+
+   Every shape is built once as a Path2D per (size) and reused, and
+   crowded screens switch to flat fills: the silhouettes are drawn
+   for up to 200 monsters a frame.
+   ============================================================ */
+
+/* ---------- cached colours ---------- */
+const _mixCache = new Map();
+function mixC(a, b, t) {
+  const k = a + b + t;
+  let v = _mixCache.get(k);
+  if (!v) { v = mixHex(a, b, t); if (_mixCache.size > 400) _mixCache.clear(); _mixCache.set(k, v); }
+  return v;
+}
+const _gradCache = new Map();
+function cachedGrad(key, make) {
+  let g = _gradCache.get(key);
+  if (!g) {
+    g = make();
+    if (_gradCache.size > 160) _gradCache.clear();
+    _gradCache.set(key, g);
+  }
+  return g;
+}
+
+/* ---------- cached geometry ---------- */
+const _paths = new Map();
+function cachedPath(key, build) {
+  let p = _paths.get(key);
+  if (!p) {
+    p = new Path2D();
+    build(p);
+    if (_paths.size > 120) _paths.clear();
+    _paths.set(key, p);
+  }
+  return p;
+}
+const k1 = (v) => v.toFixed(1);
+
+/* robe outline: bell skirt, wavy hem, collar dip under the head disc */
+function robeShape(o) {
+  const key = 'r' + k1(o.headR) + ',' + k1(o.shW) + ',' + k1(o.shY) + ',' + k1(o.hemY) + ',' + k1(o.hemW) + ',' + k1(o.wave) + ',' + o.bumps;
+  return cachedPath(key, (p) => {
+    const hy = o.hemY, sw = o.shW, sy = o.shY, hw = o.hemW, hR = o.headR;
+    const midY = sy + (hy - sy) * .5, n = o.bumps || 3;
+    p.moveTo(-sw, sy);
+    p.quadraticCurveTo(-(sw * .8 + hw * .46), midY, -hw, hy - 3);
+    for (let i = 0; i < n; i++) {
+      const x0 = -hw + (2 * hw) * (i / n), x1 = -hw + (2 * hw) * ((i + 1) / n);
+      p.quadraticCurveTo((x0 + x1) / 2, hy + (i % 2 ? o.wave * .35 : o.wave), x1, hy - 2.4);
+    }
+    p.quadraticCurveTo(sw * .8 + hw * .46, midY, sw, sy);
+    p.quadraticCurveTo(sw * .62, sy + hR * .52, 0, sy + hR * .66);
+    p.quadraticCurveTo(-sw * .62, sy + hR * .52, -sw, sy);
+    p.closePath();
+  });
+}
+
+/* outer silhouette only (no collar dip): the rim light never cuts the throat */
+function robeRim(o) {
+  const key = 'q' + k1(o.shW) + ',' + k1(o.shY) + ',' + k1(o.hemY) + ',' + k1(o.hemW) + ',' + k1(o.wave) + ',' + o.bumps;
+  return cachedPath(key, (p) => {
+    const hy = o.hemY, sw = o.shW, sy = o.shY, hw = o.hemW;
+    const midY = sy + (hy - sy) * .5, n = o.bumps || 3;
+    p.moveTo(-sw, sy);
+    p.quadraticCurveTo(-(sw * .8 + hw * .46), midY, -hw, hy - 3);
+    for (let i = 0; i < n; i++) {
+      const x0 = -hw + (2 * hw) * (i / n), x1 = -hw + (2 * hw) * ((i + 1) / n);
+      p.quadraticCurveTo((x0 + x1) / 2, hy + (i % 2 ? o.wave * .35 : o.wave), x1, hy - 2.4);
+    }
+    p.quadraticCurveTo(sw * .8 + hw * .46, midY, sw, sy);
+  });
+}
+
+/* hem trim + centre seam + side folds: the cloth marks every figure wears */
+function robeMarks(o) {
+  const key = 'm' + k1(o.headR) + ',' + k1(o.hemY) + ',' + k1(o.hemW) + ',' + k1(o.shY);
+  return cachedPath(key, (p) => {
+    const hy = o.hemY, hw = o.hemW;
+    p.moveTo(-hw * .84, hy - 6.2);
+    p.quadraticCurveTo(0, hy - 3.6, hw * .84, hy - 6.2);
+    p.moveTo(0, o.shY + o.headR * .5); p.lineTo(0, hy - 5.4);
+    p.moveTo(-hw * .44, o.shY + (hy - o.shY) * .5); p.lineTo(-hw * .6, hy - 6.4);
+    p.moveTo(hw * .44, o.shY + (hy - o.shY) * .5); p.lineTo(hw * .6, hy - 6.4);
+  });
+}
+
+/* fill + rim */
+function robeCloth(o) {
+  const lw = o.lw || 1.5, p = robeShape(o);
+  if (o.simple) {
+    ctx.fillStyle = o.flatCloth || mixC(o.col, '#120a26', .8);
+  } else {
+    const top = o.top || hexA(o.col, .52), mid = o.mid || mixHex(o.col, '#120a26', .8), low = o.low || '#06040e';
+    const y0 = o.shY - o.headR * 1.25;
+    ctx.fillStyle = cachedGrad('r|' + top + mid + low + '|' + k1(y0) + '|' + k1(o.hemY), () => {
+      const gg = ctx.createLinearGradient(0, y0, 0, o.hemY);
+      gg.addColorStop(0, top);
+      gg.addColorStop(.3, mid);
+      gg.addColorStop(1, low);
+      return gg;
+    });
+  }
+  ctx.fill(p);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = hexA(o.rim, o.rimA == null ? .8 : o.rimA);
+  ctx.lineWidth = o.simple ? lw * .66 : lw;
+  ctx.stroke(robeRim(o));
+  if (o.simple || o.noMarks) return;
+  ctx.strokeStyle = hexA(o.rim, .24); ctx.lineWidth = lw * .62;
+  ctx.stroke(robeMarks(o));
+}
+
+/* round head disc */
+function roundHead(o) {
+  const r = o.headR, cy = o.headY, cx = o.cx || 0, lw = o.lw2 || o.lw || 1.5;
+  const p = cachedPath('h' + k1(r), (q) => { q.arc(0, 0, r, 0, TAU); });
+  const arc = cachedPath('ha' + k1(r), (q) => { q.arc(0, 0, r, Math.PI * .86, Math.PI * 2.14); });
+  if (!o.simple) {
+    ctx.globalCompositeOperation = 'lighter';
+    drawGlow(cx, cy, r * 2.15, hexA(o.col, o.halo == null ? .26 : o.halo), 1);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if (o.simple) {
+    ctx.fillStyle = o.flatHead || mixC(o.col, '#0a0614', .74);
+  } else {
+    const hcol = o.hi || hexA(o.col, .44), dcol = o.dark || '#0b0912', ecol = mixC(o.col, '#0a0614', .9);
+    ctx.fillStyle = cachedGrad('h|' + hcol + dcol + ecol + '|' + k1(r), () => {
+      const gg = ctx.createRadialGradient(-r * .28, -r * .4, r * .1, 0, r * .15, r * 1.1);
+      gg.addColorStop(0, hcol);
+      gg.addColorStop(.5, dcol);
+      gg.addColorStop(1, ecol);
+      return gg;
+    });
+  }
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fill(p);
+  ctx.strokeStyle = hexA(o.rim, o.rimA == null ? .85 : o.rimA);
+  ctx.lineWidth = lw * .78;
+  ctx.stroke(arc);
+  ctx.restore();
+}
+
+/* collar: cloth band crossing under the chin, welding head to robe */
+function robeCollar(o) {
+  const sy = o.shY, hR = o.headR, lw = o.lw || 1.5;
+  const key = 'c' + k1(o.shW) + ',' + k1(sy) + ',' + k1(hR);
+  const p = cachedPath(key, (q) => {
+    q.moveTo(-o.shW * .99, sy - .4);
+    q.quadraticCurveTo(-o.shW * .62, sy + hR * .8, 0, sy + hR * .84);
+    q.quadraticCurveTo(o.shW * .62, sy + hR * .8, o.shW * .99, sy - .4);
+  });
+  if (o.simple) return;
+  ctx.strokeStyle = hexA(o.col, .34); ctx.lineWidth = lw * 1.35; ctx.lineCap = 'round';
+  ctx.stroke(p);
+  ctx.lineCap = 'butt';
+}
+
+/* the only face: glowing eye lines */
+function eyeSlits(x, y, w, h, color, sep, rot, simple) {
+  const r0 = rot || 0;
+  const p = cachedPath('e' + k1(w) + ',' + k1(h) + ',' + k1(sep) + ',' + k1(r0) + ',' + k1(x) + ',' + k1(y), (q) => {
+    for (const s of [-1, 1]) q.ellipse(x + s * sep, y, w, h, r0 * s, 0, TAU);
+  });
+  if (!simple) {
+    for (const s of [-1, 1]) {
+      ctx.globalCompositeOperation = 'lighter';
+      drawGlow(x + s * sep, y, w * 2.4, hexA(color, .62), 1);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+  ctx.fillStyle = hexA(color, .95);
+  ctx.fill(p);
+  const core = cachedPath('ec' + k1(w) + ',' + k1(h) + ',' + k1(sep) + ',' + k1(r0) + ',' + k1(x) + ',' + k1(y), (q) => {
+    for (const s of [-1, 1]) q.ellipse(x + s * sep - w * .1, y - h * .12, w * .62, h * .55, r0 * s, 0, TAU);
+  });
+  ctx.fillStyle = 'rgba(255,255,255,.96)';
+  ctx.fill(core);
+}
+
+/* per-monster proportion preset -> shared robe params */
+function enemyRobe(e, p) {
+  const s = e.r, rim = p.rim || enemyRim(e);
+  const headR = s * (p.hr || .58);
+  const headY = -s * (p.hy || .44);
+  const shW = headR * (p.sh || .95);
+  return {
+    col: e.color, rim, dark: e.dark || '#0b0912',
+    headR, headY, shW, shY: headY + headR * .42,
+    hemY: s * (p.hem || 1.1), hemW: s * (p.hemW || .98),
+    lw: p.lw || 1.5, wave: p.wave == null ? s * .1 : p.wave, bumps: p.bumps || 3,
+    /* crowded screen: flat fills instead of gradient fills (same shape, same rim) */
+    simple: !e.elite && Game.enemies.length > 40
+  };
+}
+
 function drawSlime(e) {
-  const s = e.r, rim = enemyRim(e);
-  const rot = e.ph * .55;
-  /* faceted crystal body */
-  ctx.fillStyle = e.dark || '#0b1a12';
-  polyPath(6, s * 1.02, rot, .96);
-  ctx.fill();
-  ctx.strokeStyle = hexA(rim, .55); ctx.lineWidth = 1.6; ctx.stroke();
-  /* inner shard */
-  ctx.fillStyle = hexA(e.color, .22);
-  polyPath(3, s * .55, -rot * 1.6);
-  ctx.fill();
-  ctx.strokeStyle = hexA(e.color, .8); ctx.lineWidth = 1.1; ctx.stroke();
-  /* hot core */
-  ctx.globalCompositeOperation = 'lighter';
-  drawGlow(0, 0, s * 1.5, hexA(e.color, .38), 1);
-  ctx.fillStyle = '#eafff0';
-  ctx.beginPath(); ctx.arc(0, 0, s * .13, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'source-over';
-  /* eye slit */
-  ctx.fillStyle = '#0a1a10';
-  ctx.beginPath(); ctx.ellipse(0, -s * .18, s * .34, s * .13, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = hexA('#ffd25e', .95);
-  ctx.beginPath(); ctx.ellipse(-s * .12, -s * .18, s * .09, s * .075, 0, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(s * .12, -s * .18, s * .09, s * .075, 0, 0, TAU); ctx.fill();
+  const s = e.r;
+  const o = enemyRobe(e, { hr: .58, hy: .44, hem: 1.14 });
+  /* crystal shoulders */
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = hexA(e.color, .34);
+    ctx.beginPath();
+    ctx.moveTo(side * s * .46, s * .2);
+    ctx.lineTo(side * s * 1.14, -s * .42);
+    ctx.lineTo(side * s * .88, s * .5);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = hexA(e.color, .7); ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  robeCloth(o);
+  roundHead(o);
+  robeCollar(o);
+  eyeSlits(0, o.headY + o.headR * .12, o.headR * .31, o.headR * .13, '#fff2b0', o.headR * .38, .1, o.simple);
 }
 
 function drawSkull(e) {
   const s = e.r, rim = enemyRim(e);
-  const float = Math.sin(e.ph * 3) * s * .08;
-  ctx.translate(0, float);
-  /* three bone shards orbiting */
+  const o = enemyRobe(e, { hr: .6, hy: .46, hem: 1.16, hemW: .98 });
+  /* three bone shards orbiting behind */
   for (let i = 0; i < 3; i++) {
     const a = e.ph * 1.2 + i * TAU / 3;
     ctx.save();
     ctx.rotate(a);
     ctx.fillStyle = 'rgba(226,232,245,.92)';
     ctx.beginPath();
-    ctx.moveTo(s * .45, 0); ctx.lineTo(s * .95, -s * .28); ctx.lineTo(s * 1.15, 0); ctx.lineTo(s * .95, s * .2);
+    ctx.moveTo(s * .62, -s * .3); ctx.lineTo(s * 1.24, -s * .5); ctx.lineTo(s * 1.42, -s * .18); ctx.lineTo(s * 1.16, -s * .02);
     ctx.closePath(); ctx.fill();
-    ctx.fillStyle = 'rgba(120,132,158,.5)';
-    ctx.fillRect(s * .6, -s * .04, s * .4, s * .08);
+    ctx.strokeStyle = 'rgba(120,132,158,.45)'; ctx.lineWidth = 1; ctx.stroke();
     ctx.restore();
   }
-  /* skull core: dark angular */
-  ctx.fillStyle = '#0b0912';
-  polyPath(5, s * .62, e.ph * .2, 1);
-  ctx.fill();
-  ctx.strokeStyle = hexA(rim, .7); ctx.lineWidth = 1.5; ctx.stroke();
-  /* sockets */
+  robeCloth({ ...o, top: 'rgba(226,232,245,.4)', mid: mixHex('#dfe6f0', '#120a26', .84), low: '#06040e' });
+  roundHead({ ...o, hi: 'rgba(238,243,255,.8)' });
+  robeCollar(o);
+  /* hollow sockets with a red ember */
   ctx.fillStyle = '#07060c';
-  ctx.beginPath(); ctx.ellipse(-s * .22, -s * .08, s * .15, s * .18, .1, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(s * .22, -s * .08, s * .15, s * .18, -.1, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'lighter';
-  drawGlow(-s * .22, -s * .08, s * .34, 'rgba(255,60,70,.75)', 1);
-  drawGlow(s * .22, -s * .08, s * .34, 'rgba(255,60,70,.75)', 1);
-  ctx.fillStyle = '#ff5a5a';
-  ctx.beginPath(); ctx.arc(-s * .22, -s * .08, s * .075, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.arc(s * .22, -s * .08, s * .075, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'source-over';
-  /* jaw line */
-  ctx.strokeStyle = 'rgba(210,220,235,.35)'; ctx.lineWidth = 1.2;
-  ctx.beginPath(); ctx.moveTo(-s * .2, s * .3); ctx.lineTo(s * .2, s * .3); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(-o.headR * .37, o.headY + o.headR * .06, o.headR * .22, o.headR * .27, .12, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(o.headR * .37, o.headY + o.headR * .06, o.headR * .22, o.headR * .27, -.12, 0, TAU); ctx.fill();
+  eyeSlits(0, o.headY + o.headR * .1, o.headR * .11, o.headR * .11, '#ff5a5a', o.headR * .37, 0, o.simple);
+  ctx.strokeStyle = 'rgba(210,220,235,.3)'; ctx.lineWidth = 1.1;
+  ctx.beginPath(); ctx.moveTo(-o.headR * .2, o.headY + o.headR * .5); ctx.lineTo(o.headR * .2, o.headY + o.headR * .5); ctx.stroke();
 }
 
 function drawBat(e) {
   const s = e.r, rim = enemyRim(e);
-  const fl = Math.sin(e.ph * 16);
+  const fl = Math.sin(e.ph * 16) * .5;
+  const o = enemyRobe(e, { hr: .72, hy: .48, hem: 1.0, hemW: .88, wave: s * .16 });
+  /* wings behind — wide enough to show either side of the robe */
   for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.rotate(side * (fl * .16 + .1));
     ctx.fillStyle = 'rgba(16,8,30,.94)';
     ctx.beginPath();
-    ctx.moveTo(side * s * .2, -s * .05);
-    ctx.lineTo(side * s * 1.7, -s * .45 - fl * s * .5);
-    ctx.lineTo(side * s * 1.35, s * .25 - fl * s * .18);
-    ctx.lineTo(side * s * .75, s * .05);
+    ctx.moveTo(side * s * .3, -s * .42);
+    ctx.lineTo(side * s * 1.94, -s * .96 - fl * s * .5);
+    ctx.lineTo(side * s * 1.6, -s * .16 - fl * s * .3);
+    ctx.lineTo(side * s * 1.44, s * .06 - fl * s * .25);
+    ctx.lineTo(side * s * 1.18, -s * .04 - fl * s * .2);
+    ctx.lineTo(side * s * .7, s * .16);
     ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = hexA(rim, .5); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.strokeStyle = hexA(rim, .55); ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.restore();
   }
-  /* arrowhead body */
-  ctx.fillStyle = e.dark || '#120822';
-  ctx.beginPath();
-  ctx.moveTo(0, -s * 1.05); ctx.lineTo(s * .62, 0); ctx.lineTo(0, s * .95); ctx.lineTo(-s * .62, 0);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = hexA(rim, .7); ctx.lineWidth = 1.3; ctx.stroke();
-  ctx.globalCompositeOperation = 'lighter';
-  drawGlow(0, 0, s * 1.1, hexA('#ff8ae8', .5), 1);
-  ctx.fillStyle = '#ffe6ff';
-  ctx.beginPath(); ctx.arc(0, -s * .05, s * .12, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'source-over';
+  robeCloth(o);
+  roundHead(o);
+  robeCollar(o);
+  eyeSlits(0, o.headY + o.headR * .1, o.headR * .2, o.headR * .11, '#ffb3f2', o.headR * .33, .2, o.simple);
 }
 
 function drawWarg(e) {
   const s = e.r, rim = enemyRim(e);
-  const charging = e.state === 'charge';
-  const wind = e.state === 'wind';
-  /* body: elongated hex pointing at player */
+  const charging = e.state === 'charge', wind = e.state === 'wind';
   const a = Math.atan2(Game.py - e.y, Game.px - e.x);
-  ctx.rotate(a);
-  ctx.fillStyle = e.dark || '#1b0d06';
-  ctx.beginPath();
-  ctx.moveTo(s * 1.35, 0); ctx.lineTo(s * .35, -s * .62); ctx.lineTo(-s * .9, -s * .42);
-  ctx.lineTo(-s * 1.05, 0); ctx.lineTo(-s * .9, s * .42); ctx.lineTo(s * .35, s * .62);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = hexA(rim, .65); ctx.lineWidth = 1.5; ctx.stroke();
-  /* rear spikes */
-  ctx.fillStyle = 'rgba(28,12,8,.95)';
+  ctx.save();
+  ctx.rotate(clamp(Math.cos(a), -1, 1) * .1);
+  const o = enemyRobe(e, { hr: .56, hy: .46, hem: 1.18, hemW: 1.06, bumps: 4, wave: s * .16 });
+  /* back spikes, poking out past the shoulders */
   for (let i = 0; i < 3; i++) {
+    const bx = -s * .58 - i * s * .2;
+    ctx.fillStyle = 'rgba(28,12,8,.96)';
     ctx.beginPath();
-    ctx.moveTo(-s * .6 + i * s * .3, -s * .35);
-    ctx.lineTo(-s * .75 + i * s * .3, -s * .95);
-    ctx.lineTo(-s * .35 + i * s * .3, -s * .38);
+    ctx.moveTo(bx + s * .16, -s * .1);
+    ctx.lineTo(bx - s * .24, -s * (.72 + i * .12));
+    ctx.lineTo(bx - s * .18, -s * .16);
     ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = hexA(rim, .45); ctx.lineWidth = 1.1; ctx.stroke();
   }
-  /* core */
-  ctx.globalCompositeOperation = 'lighter';
-  drawGlow(s * .1, 0, s * 1.25, hexA(charging ? '#ff5a3a' : e.color, .5), 1);
-  ctx.fillStyle = '#fff1d8';
-  ctx.beginPath(); ctx.arc(s * .1, 0, s * .14, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'source-over';
-  /* eye */
-  ctx.fillStyle = charging ? '#ff4d4d' : '#ffd27a';
-  ctx.beginPath(); ctx.ellipse(s * .5, -s * .16, s * .12, s * .07, 0, 0, TAU); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(s * .5, s * .16, s * .12, s * .07, 0, 0, TAU); ctx.fill();
-  /* charge streaks */
+  robeCloth(o);
+  roundHead(o);
+  robeCollar(o);
+  eyeSlits(0, o.headY + o.headR * .1, o.headR * .25, o.headR * .12, charging ? '#ff6a4a' : '#ffd27a', o.headR * .36, .1, o.simple);
   if (charging) {
     ctx.globalCompositeOperation = 'lighter';
     for (let i = 0; i < 4; i++) {
-      const yy = -s * .5 + i * s * .34;
-      ctx.strokeStyle = hexA('#ff8a5c', .35); ctx.lineWidth = 1.6;
+      const yy = -s * .6 + i * s * .3;
+      ctx.strokeStyle = hexA('#ff8a5c', .33); ctx.lineWidth = 1.6;
       ctx.beginPath(); ctx.moveTo(-s * 1.1, yy); ctx.lineTo(-s * (2.0 + i * .18), yy); ctx.stroke();
     }
     ctx.globalCompositeOperation = 'source-over';
   }
   if (wind) {
     ctx.strokeStyle = 'rgba(255,200,120,.75)'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(s * 1.35, 0, s * .55, -1.1, 1.1); ctx.stroke();
+    ctx.beginPath(); ctx.arc(s * .95, 0, s * .55, -1.1, 1.1); ctx.stroke();
   }
+  ctx.restore();
 }
 
 function drawMage(e) {
   const s = e.r, rim = enemyRim(e);
-  /* orbit ring */
+  const o = enemyRobe(e, { hr: .6, hy: .46, hem: 1.14, hemW: .97 });
+  /* ground orbit ring */
   ctx.save();
   ctx.rotate(T * .7);
-  ctx.strokeStyle = hexA('#c78bff', .4); ctx.lineWidth = 1.3;
-  ctx.beginPath(); ctx.ellipse(0, s * .95, s * .95, s * .3, 0, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = hexA('#c78bff', .38); ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.ellipse(0, s * 1.02, s * .95, s * .3, 0, 0, TAU); ctx.stroke();
   ctx.restore();
-  /* body: rotating triangle */
-  ctx.rotate(e.ph * .5);
-  ctx.fillStyle = e.dark || '#160a2a';
-  polyPath(3, s * 1.05, 0);
-  ctx.fill();
-  ctx.strokeStyle = hexA(rim, .6); ctx.lineWidth = 1.4; ctx.stroke();
-  ctx.rotate(-e.ph * .5);
-  /* core */
-  ctx.globalCompositeOperation = 'lighter';
-  drawGlow(0, 0, s * 1.6, hexA(e.color, .45), 1);
-  ctx.fillStyle = '#f4e6ff';
-  ctx.beginPath(); ctx.arc(0, 0, s * .16, 0, TAU); ctx.fill();
-  ctx.globalCompositeOperation = 'source-over';
-  /* 3 orbiting motes */
+  /* motes circling behind */
   for (let i = 0; i < 3; i++) {
     const a = T * 1.6 + i * TAU / 3;
+    const mx = Math.cos(a) * s * 1.28, my = Math.sin(a) * s * .62 - s * .35;
+    ctx.globalCompositeOperation = 'lighter';
+    drawGlow(mx, my, s * .5, hexA('#c78bff', .45), 1);
+    ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#efe0ff';
-    ctx.beginPath(); ctx.arc(Math.cos(a) * s * 1.25, Math.sin(a) * s * 1.25, s * .08, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(mx, my, s * .09, 0, TAU); ctx.fill();
   }
-  /* eye */
-  ctx.fillStyle = '#0c0618';
-  ctx.beginPath(); ctx.ellipse(0, -s * .05, s * .3, s * .16, 0, 0, TAU); ctx.fill();
-  ctx.fillStyle = '#e6ccff';
-  ctx.beginPath(); ctx.arc(0, -s * .05, s * .07, 0, TAU); ctx.fill();
+  robeCloth(o);
+  roundHead(o);
+  robeCollar(o);
+  eyeSlits(0, o.headY + o.headR * .1, o.headR * .22, o.headR * .12, '#e6ccff', o.headR * .35, .16, o.simple);
+  /* rune diamond hanging over the head */
+  ctx.save();
+  ctx.translate(0, o.headY - o.headR * 1.42);
+  ctx.rotate(T * .9);
+  ctx.globalCompositeOperation = 'lighter';
+  drawGlow(0, 0, s * .55, hexA('#c78bff', .55), 1);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.strokeStyle = hexA('#e6ccff', .9); ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(0, -s * .17); ctx.lineTo(s * .12, 0); ctx.lineTo(0, s * .17); ctx.lineTo(-s * .12, 0);
+  ctx.closePath(); ctx.stroke();
+  ctx.restore();
 }
 
 function drawBoss(e) {
   const s = e.r, glowCol = e.ring || e.color;
   const pulse = 0.5 + Math.sin(T * 2.4) * 0.5;
-  drawGlow(0, 0, s * 2.6, hexA(glowCol, .24), 1);
+  drawGlow(0, -s * .5, s * 2.0, hexA(glowCol, .16), 1);
 
   /* ground ring */
   ctx.save();
-  ctx.translate(0, s * .95);
+  ctx.translate(0, s * 1.12);
   ctx.strokeStyle = hexA(glowCol, .4 + pulse * .3); ctx.lineWidth = 2.6;
   ctx.beginPath(); ctx.ellipse(0, 0, s * 1.55, s * .46, 0, 0, TAU); ctx.stroke();
   ctx.rotate(T * .3);
@@ -4135,138 +4313,143 @@ function drawBoss(e) {
   }
   ctx.restore();
 
+  const o = {
+    col: e.color, rim: glowCol, dark: mixHex(e.color, '#0a0410', .84),
+    headR: s * .5, headY: -s * .54, shW: s * .48, shY: -s * .33,
+    hemY: s * 1.2, hemW: s * 1.14, lw: 2.6, wave: s * .07, bumps: 3
+  };
+
   if (e.bossIdx === 0) {
-    /* golem: heavy octagon plates */
+    /* 고대의 골렘 — stone-plated robe */
     ctx.save();
-    ctx.rotate(Math.sin(T * .5) * .04);
-    const g = ctx.createLinearGradient(0, -s, 0, s);
-    g.addColorStop(0, 'rgba(52,26,24,.99)'); g.addColorStop(.5, 'rgba(26,13,18,1)'); g.addColorStop(1, 'rgba(10,6,10,1)');
-    ctx.fillStyle = g;
-    polyPath(8, s * 1.0, Math.PI / 8);
-    ctx.fill();
-    ctx.strokeStyle = hexA(glowCol, .9); ctx.lineWidth = 2.8; ctx.stroke();
-    /* outer rotating segment ring */
-    ctx.save();
-    ctx.rotate(-T * .22);
-    ctx.strokeStyle = hexA(glowCol, .55); ctx.lineWidth = 2;
-    for (let i = 0; i < 8; i++) {
-      const a0 = (i / 8) * TAU + .12, a1 = a0 + .5;
-      ctx.beginPath(); ctx.arc(0, 0, s * 1.22, a0, a1); ctx.stroke();
-    }
-    ctx.restore();
-    /* plate seams */
-    ctx.strokeStyle = 'rgba(10,6,16,.85)'; ctx.lineWidth = 2.2;
-    for (let i = 0; i < 4; i++) {
-      const a = Math.PI / 8 + i * TAU / 4;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * s * .25, Math.sin(a) * s * .25);
-      ctx.lineTo(Math.cos(a) * s * .95, Math.sin(a) * s * .95);
-      ctx.stroke();
-    }
-    /* glowing cracks */
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = hexA(glowCol, .9); ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(-s * .3, -s * .55); ctx.lineTo(-s * .1, -s * .2); ctx.lineTo(-s * .26, s * .05); ctx.lineTo(-s * .05, s * .4);
-    ctx.moveTo(s * .28, -s * .5); ctx.lineTo(s * .42, -s * .12); ctx.lineTo(s * .24, s * .18); ctx.lineTo(s * .4, s * .45);
-    ctx.stroke();
-    /* shoulder shards */
-    ctx.fillStyle = 'rgba(30,18,44,.98)';
+    ctx.rotate(Math.sin(T * .5) * .03);
+    /* pauldrons sitting on the shoulder slope */
     for (const side of [-1, 1]) {
+      ctx.fillStyle = 'rgba(32,18,26,.98)';
       ctx.beginPath();
-      ctx.moveTo(side * s * .8, -s * .55); ctx.lineTo(side * s * 1.42, -s * .95); ctx.lineTo(side * s * 1.1, -s * .2);
+      ctx.moveTo(side * s * .28, -s * .36);
+      ctx.lineTo(side * s * .58, -s * .56);
+      ctx.lineTo(side * s * .5, -s * .18);
       ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = hexA(glowCol, .5); ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.strokeStyle = hexA(glowCol, .55); ctx.lineWidth = 1.6; ctx.stroke();
     }
+    robeCloth({ ...o, noMarks: true, top: 'rgba(74,38,30,.98)', mid: 'rgba(32,16,22,1)', low: '#0a060e' });
+    /* plate seams + cracks, kept inside the cloth */
+    ctx.save();
+    robeShape(o);
+    ctx.clip();
+    ctx.strokeStyle = 'rgba(8,4,12,.85)'; ctx.lineWidth = 3.6;
+    for (let i = 0; i < 3; i++) {
+      const yy = o.shY + (o.hemY - o.shY) * (.24 + i * .26);
+      ctx.beginPath(); ctx.moveTo(-o.hemW, yy); ctx.lineTo(o.hemW, yy + s * .04); ctx.stroke();
+    }
+    ctx.strokeStyle = 'rgba(255,176,110,.16)'; ctx.lineWidth = 1.6;
+    for (let i = 0; i < 3; i++) {
+      const yy = o.shY + (o.hemY - o.shY) * (.24 + i * .26);
+      ctx.beginPath(); ctx.moveTo(-o.hemW * .9, yy - 3); ctx.lineTo(o.hemW * .9, yy + s * .04 - 3); ctx.stroke();
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = hexA(glowCol, .75); ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-s * .26, o.shY + s * .1); ctx.lineTo(-s * .1, o.shY + s * .34); ctx.lineTo(-s * .2, o.shY + s * .62);
+    ctx.moveTo(s * .22, o.shY + s * .06); ctx.lineTo(s * .34, o.shY + s * .3); ctx.lineTo(s * .2, o.shY + s * .58);
+    ctx.stroke();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.restore();
+    roundHead(o);
+    robeCollar({ ...o, lw: 2.4 });
+    /* visor eye line */
+    ctx.globalCompositeOperation = 'lighter';
+    drawGlow(0, o.headY, s * .8, hexA('#ffd9a0', .45), 1);
+    ctx.globalCompositeOperation = 'source-over';
+    const vw = o.headR * .66;
+    const vg = ctx.createLinearGradient(-vw, 0, vw, 0);
+    vg.addColorStop(0, hexA('#ffb066', .18));
+    vg.addColorStop(.5, 'rgba(255,246,225,.98)');
+    vg.addColorStop(1, hexA('#ffb066', .18));
+    ctx.fillStyle = vg;
+    ctx.beginPath();
+    ctx.moveTo(-vw, o.headY - s * .022);
+    ctx.lineTo(vw, o.headY - s * .022);
+    ctx.lineTo(vw * .9, o.headY + s * .044);
+    ctx.lineTo(-vw * .9, o.headY + s * .044);
+    ctx.closePath(); ctx.fill();
     ctx.restore();
   } else if (e.bossIdx === 1) {
-    /* lord: triple rings */
+    /* 심연의 군주 — triple rings over a spiked robe */
     for (let k = 0; k < 3; k++) {
       ctx.save();
       ctx.rotate(T * (k % 2 ? -.5 : .35) + k);
-      ctx.strokeStyle = hexA(glowCol, .35 + k * .12); ctx.lineWidth = 2.2 - k * .4;
+      ctx.strokeStyle = hexA(glowCol, .3 + k * .1); ctx.lineWidth = 2.2 - k * .4;
       ctx.setLineDash([18 - k * 4, 12 + k * 4]);
-      ctx.beginPath(); ctx.arc(0, 0, s * (1.0 + k * .28), 0, TAU); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, s * (1.0 + k * .24), 0, TAU); ctx.stroke();
       ctx.setLineDash([]);
       for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * TAU;
+        const a = (i / 6) * TAU, rr = s * (1.0 + k * .24);
         ctx.fillStyle = hexA(glowCol, .55);
-        ctx.beginPath(); ctx.arc(Math.cos(a) * s * (1.0 + k * .28), Math.sin(a) * s * (1.0 + k * .28), 2.4, 0, TAU); ctx.fill();
+        ctx.beginPath(); ctx.arc(Math.cos(a) * rr, Math.sin(a) * rr, 2.4, 0, TAU); ctx.fill();
       }
       ctx.restore();
     }
-    const lg2 = ctx.createRadialGradient(0, -s * .2, s * .1, 0, 0, s);
-    lg2.addColorStop(0, 'rgba(70,16,44,.98)');
-    lg2.addColorStop(.6, 'rgba(30,8,26,1)');
-    lg2.addColorStop(1, 'rgba(10,3,12,1)');
-    ctx.fillStyle = lg2;
-    polyPath(6, s * .86, Math.PI / 6);
-    ctx.fill();
-    ctx.strokeStyle = hexA(glowCol, .9); ctx.lineWidth = 2.4; ctx.stroke();
-    /* rim slit eyes */
-    ctx.fillStyle = hexA('#ffe0ee', .95);
-    ctx.beginPath(); ctx.ellipse(-s * .22, -s * .08, s * .1, s * .035, .2, 0, TAU); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(s * .22, -s * .08, s * .1, s * .035, -.2, 0, TAU); ctx.fill();
-    /* spikes */
-    ctx.fillStyle = hexA(glowCol, .35);
-    for (let i = 0; i < 6; i++) {
-      const a = Math.PI / 6 + i * TAU / 6;
+    /* shoulder spikes */
+    ctx.fillStyle = hexA(glowCol, .3);
+    for (const side of [-1, 1]) {
       ctx.beginPath();
-      ctx.moveTo(Math.cos(a - .12) * s * .82, Math.sin(a - .12) * s * .82);
-      ctx.lineTo(Math.cos(a) * s * 1.18, Math.sin(a) * s * 1.18);
-      ctx.lineTo(Math.cos(a + .12) * s * .82, Math.sin(a + .12) * s * .82);
+      ctx.moveTo(side * s * .28, -s * .38);
+      ctx.lineTo(side * s * .62, -s * .66);
+      ctx.lineTo(side * s * .5, -s * .2);
       ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = hexA(glowCol, .55); ctx.lineWidth = 1.3; ctx.stroke();
     }
+    robeCloth({ ...o, noMarks: true, top: hexA(e.color, .42), mid: 'rgba(38,10,30,1)', low: '#0a0310' });
+    roundHead({ ...o, hi: hexA(e.color, .55) });
+    robeCollar({ ...o, lw: 2.4 });
+    eyeSlits(0, o.headY + s * .02, s * .12, s * .045, '#ffe0ee', s * .2, .16);
+    ctx.globalCompositeOperation = 'lighter';
+    drawGlow(0, o.shY + s * .5, s * .55, hexA(glowCol, .5), 1);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#fff6dd';
+    ctx.beginPath(); ctx.arc(0, o.shY + s * .5, s * .07, 0, TAU); ctx.fill();
   } else {
-    /* eye: storm core */
+    /* 폭풍의 눈 — the head itself is the eye */
     ctx.save();
     ctx.rotate(T * .8);
-    ctx.strokeStyle = hexA(glowCol, .5); ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(0, 0, s * 1.05, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = hexA(glowCol, .45); ctx.lineWidth = 2;
     ctx.setLineDash([10, 14]);
-    ctx.strokeStyle = hexA('#dff6ff', .4);
-    ctx.beginPath(); ctx.arc(0, 0, s * 1.2, 0, TAU); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, o.headY, s * .78, 0, TAU); ctx.stroke();
     ctx.setLineDash([]);
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * TAU;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * s * 1.05, Math.sin(a) * s * 1.05);
-      ctx.lineTo(Math.cos(a) * s * 1.3, Math.sin(a) * s * 1.3);
+      ctx.moveTo(Math.cos(a) * s * .76, o.headY + Math.sin(a) * s * .76);
+      ctx.lineTo(Math.cos(a) * s * .98, o.headY + Math.sin(a) * s * .98);
       ctx.stroke();
     }
     ctx.restore();
-    ctx.fillStyle = 'rgba(10,20,34,.98)';
-    ctx.beginPath(); ctx.ellipse(0, 0, s * .92, s * .7, 0, 0, TAU); ctx.fill();
-    ctx.strokeStyle = hexA(glowCol, .8); ctx.lineWidth = 2.2; ctx.stroke();
+    robeCloth({ ...o, noMarks: true, top: hexA(e.color, .45), mid: 'rgba(12,26,40,1)', low: '#040a14' });
+    roundHead({ ...o, hi: hexA(e.color, .7) });
+    robeCollar({ ...o, lw: 2.4 });
     /* iris */
-    const ir = s * (.34 + pulse * .06);
-    const ig = ctx.createRadialGradient(0, 0, 2, 0, 0, ir);
+    const ir = s * (.28 + pulse * .04);
+    const ig = ctx.createRadialGradient(0, o.headY, 2, 0, o.headY, ir);
     ig.addColorStop(0, '#ffffff'); ig.addColorStop(.4, hexA(glowCol, .95)); ig.addColorStop(1, hexA(glowCol, .1));
     ctx.fillStyle = ig;
-    ctx.beginPath(); ctx.arc(0, 0, ir, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, o.headY, ir, 0, TAU); ctx.fill();
     ctx.fillStyle = '#04101c';
-    ctx.beginPath(); ctx.ellipse(0, 0, ir * .26, ir * .62, 0, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(0, o.headY, ir * .24, ir * .62, 0, 0, TAU); ctx.fill();
     ctx.globalCompositeOperation = 'lighter';
-    drawGlow(0, 0, s * 1.6, hexA(glowCol, .35 + pulse * .2), 1);
+    drawGlow(0, o.headY, s * 1.1, hexA(glowCol, .35 + pulse * .2), 1);
     ctx.globalCompositeOperation = 'source-over';
     /* storm arcs */
-    ctx.strokeStyle = hexA('#dff6ff', .35 + pulse * .3); ctx.lineWidth = 1.6;
+    ctx.strokeStyle = hexA('#dff6ff', .35 + pulse * .3); ctx.lineWidth = 1.8;
     for (let i = 0; i < 3; i++) {
       const a = T * 2 + i * 2.1;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * s * .95, Math.sin(a) * s * .7);
-      ctx.lineTo(Math.cos(a + .2) * s * 1.3, Math.sin(a + .2) * s * 1.3);
-      ctx.lineTo(Math.cos(a + .05) * s * 1.5, Math.sin(a + .05) * s * 1.5);
+      ctx.moveTo(Math.cos(a) * s * .55, o.headY + Math.sin(a) * s * .55);
+      ctx.lineTo(Math.cos(a + .2) * s * .9, o.headY + Math.sin(a + .2) * s * .9);
+      ctx.lineTo(Math.cos(a + .05) * s * 1.15, o.headY + Math.sin(a + .05) * s * 1.15);
       ctx.stroke();
     }
-  }
-  /* chest core on top for golem/lord */
-  if (e.bossIdx !== 2) {
-    ctx.globalCompositeOperation = 'lighter';
-    drawGlow(0, 0, s * (.55 + pulse * .2), hexA(glowCol, .55), 1);
-    ctx.fillStyle = '#fff6dd';
-    ctx.beginPath(); ctx.arc(0, 0, s * .13, 0, TAU); ctx.fill();
-    ctx.globalCompositeOperation = 'source-over';
   }
 }
 
@@ -4360,12 +4543,12 @@ function drawPlayer() {
   ctx.restore();
   shadowEllipse(P.px, P.py - 2, 16, .42);
   /* separation halo so the hero reads inside bright effects */
-  const sep = ctx.createRadialGradient(P.px, P.py - 8, 4, P.px, P.py - 8, 40);
+  const sep = ctx.createRadialGradient(P.px, P.py - 12, 4, P.px, P.py - 12, 44);
   sep.addColorStop(0, 'rgba(4,2,10,.55)');
   sep.addColorStop(.7, 'rgba(4,2,10,.32)');
   sep.addColorStop(1, 'rgba(4,2,10,0)');
   ctx.fillStyle = sep;
-  ctx.beginPath(); ctx.ellipse(P.px, P.py - 8, 40, 46, 0, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(P.px, P.py - 12, 44, 52, 0, 0, TAU); ctx.fill();
 
   ctx.save();
   ctx.translate(P.px, P.py + bob);
@@ -4375,178 +4558,82 @@ function drawPlayer() {
 
   /* back halo */
   ctx.save();
-  ctx.translate(0, -19);
-  const hg2 = ctx.createRadialGradient(0, 0, 4, 0, 0, 20);
+  ctx.translate(0, -13.5);
+  const hg2 = ctx.createRadialGradient(0, 0, 4, 0, 0, 30);
   hg2.addColorStop(0, hexA(col, .18));
   hg2.addColorStop(1, hexA(col, 0));
   ctx.fillStyle = hg2;
-  ctx.beginPath(); ctx.arc(0, 0, 20, 0, TAU); ctx.fill();
-  ctx.strokeStyle = hexA(col, .5); ctx.lineWidth = 1;
-  ctx.beginPath(); ctx.arc(0, 0, 15.5, -2.45, -0.95); ctx.stroke();
-  ctx.beginPath(); ctx.arc(0, 0, 15.5, 0.95, 2.45); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, 30, 0, TAU); ctx.fill();
+  ctx.strokeStyle = hexA(col, .2); ctx.lineWidth = 1;
+  ctx.setLineDash([5, 9]);
+  ctx.beginPath(); ctx.arc(0, 0, 25.5, -2.5, -0.8); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, 25.5, 0.8, 2.5); ctx.stroke();
+  ctx.setLineDash([]);
   ctx.fillStyle = hexA(col, .85);
   for (let i = 0; i < 4; i++) {
     const a = T * .45 + i * TAU / 4;
-    ctx.beginPath(); ctx.arc(Math.cos(a) * 15.5, Math.sin(a) * 15.5, 0.85, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(Math.cos(a) * 25.5, Math.sin(a) * 25.5, 0.85, 0, TAU); ctx.fill();
   }
   ctx.restore();
 
-  /* dark under-cape (wide, split tails) */
-  ctx.fillStyle = 'rgba(10,7,22,.98)';
-  ctx.beginPath();
-  ctx.moveTo(-8.5, -10);
-  ctx.lineTo(-15, 6);
-  ctx.lineTo(-12, 19 + flutter);
-  ctx.lineTo(-7, 14);
-  ctx.lineTo(-3, 20 - flutter);
-  ctx.lineTo(0, 14.5);
-  ctx.lineTo(3, 20 + flutter);
-  ctx.lineTo(7, 14);
-  ctx.lineTo(12, 19 - flutter);
-  ctx.lineTo(15, 6);
-  ctx.lineTo(8.5, -10);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = hexA(col, .3); ctx.lineWidth = .9; ctx.stroke();
+  /* ================= v3 body =================
+     a kid in one long wizard robe: the round hood-head flows
+     straight into the shoulders, robe falls to the hem, no legs */
+  const hR = 11.2;
+  const hY = -13.2;
+  const RB = {
+    col, rim: col, dark: mixHex(col, '#1a1230', .74),
+    headR: hR, headY: hY, shW: hR * .95, shY: hY + hR * .42,
+    hemY: 20, hemW: 16.4, lw: 1.7, wave: 2.6, bumps: 3,
+    top: hexA(col, .58), mid: '#2c2556', low: '#0a0718'
+  };
 
-  /* coat body (angular) */
-  const g = ctx.createLinearGradient(0, -20, 0, 16);
-  g.addColorStop(0, hexA(col, .5));
-  g.addColorStop(.3, '#2e2756');
-  g.addColorStop(.75, '#171231');
-  g.addColorStop(1, '#0a0718');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(-10.5, -7);
-  ctx.lineTo(-9.4, 9);
-  ctx.lineTo(-6, 16);
-  ctx.lineTo(-3, 11.5);
-  ctx.lineTo(0, 17);
-  ctx.lineTo(3, 11.5);
-  ctx.lineTo(6, 16);
-  ctx.lineTo(9.4, 9);
-  ctx.lineTo(10.5, -7);
-  ctx.lineTo(0, -11);
-  ctx.closePath(); ctx.fill();
-  /* rim both edges */
-  ctx.strokeStyle = hexA(col, .95); ctx.lineWidth = 1.4; ctx.lineJoin = 'round';
-  ctx.beginPath();
-  ctx.moveTo(-10.4, -6.5); ctx.lineTo(-9.3, 9); ctx.lineTo(-6, 15.6);
-  ctx.stroke();
-  ctx.strokeStyle = hexA(col, .55); ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.moveTo(10.4, -6.5); ctx.lineTo(9.3, 9); ctx.lineTo(6, 15.6);
-  ctx.stroke();
+  robeCloth(RB);
+  roundHead(RB);
+  robeCollar(RB);
+
   /* chest sigil */
   ctx.strokeStyle = hexA(col, .95); ctx.lineWidth = 1.15;
   ctx.beginPath();
-  ctx.moveTo(0, -6.5); ctx.lineTo(3.1, -2.2); ctx.lineTo(0, 2.2); ctx.lineTo(-3.1, -2.2); ctx.closePath();
+  ctx.moveTo(0, 1.4); ctx.lineTo(3.1, 5.8); ctx.lineTo(0, 10.2); ctx.lineTo(-3.1, 5.8); ctx.closePath();
   ctx.stroke();
-  ctx.fillStyle = hexA(col, .25);
+  ctx.fillStyle = hexA(col, .22);
   ctx.fill();
 
-  /* shoulder mantle (sharp) */
-  ctx.fillStyle = 'rgba(20,14,40,.99)';
-  ctx.beginPath();
-  ctx.moveTo(-13.5, -12.5);
-  ctx.lineTo(-9.5, -8.5);
-  ctx.lineTo(-6.5, -11.5);
-  ctx.lineTo(0, -8.6);
-  ctx.lineTo(6.5, -11.5);
-  ctx.lineTo(9.5, -8.5);
-  ctx.lineTo(13.5, -12.5);
-  ctx.lineTo(9, -3.5);
-  ctx.lineTo(-9, -3.5);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = hexA(col, .7); ctx.lineWidth = 1.1;
-  ctx.beginPath(); ctx.moveTo(-13.2, -12.2); ctx.lineTo(-9.3, -8.7); ctx.lineTo(-6.4, -11.2); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(13.2, -12.2); ctx.lineTo(9.3, -8.7); ctx.lineTo(6.4, -11.2); ctx.stroke();
-
-  /* hood (pointed) */
-  const hg = ctx.createLinearGradient(-6, -30, 6, -10);
-  hg.addColorStop(0, hexA(col, .7));
-  hg.addColorStop(.3, '#3a326e');
-  hg.addColorStop(.55, '#1d1742');
-  hg.addColorStop(.78, '#0b0819');
-  hg.addColorStop(1, '#060410');
-  ctx.fillStyle = hg;
-  ctx.beginPath();
-  ctx.moveTo(-8.6, -11.4);
-  ctx.quadraticCurveTo(-8.2, -21, -2.6, -26.2);
-  ctx.lineTo(0, -30.5);
-  ctx.lineTo(2.6, -26.2);
-  ctx.quadraticCurveTo(8.2, -21, 8.6, -11.4);
-  ctx.lineTo(0, -9.2);
-  ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = hexA(col, .95); ctx.lineWidth = 1.25;
-  ctx.beginPath();
-  ctx.moveTo(-8.3, -11.6);
-  ctx.quadraticCurveTo(-7.9, -20.8, -2.4, -25.8);
-  ctx.lineTo(0, -29.4);
-  ctx.stroke();
-  ctx.strokeStyle = hexA(col, .45); ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(8.2, -11.8);
-  ctx.quadraticCurveTo(7.9, -20.4, 2.4, -25.4);
-  ctx.stroke();
-  /* hood opening: soft void, no hard ball */
-  const fg = ctx.createRadialGradient(0, -17, 1, 0, -17, 4.6);
-  fg.addColorStop(0, 'rgba(1,1,5,.95)');
-  fg.addColorStop(.75, 'rgba(2,1,7,.7)');
-  fg.addColorStop(1, 'rgba(4,2,12,0)');
-  ctx.fillStyle = fg;
-  ctx.beginPath(); ctx.ellipse(0, -16.8, 5.2, 5, 0, 0, TAU); ctx.fill();
-
-  /* eye slits */
-  ctx.globalCompositeOperation = 'lighter';
-  drawGlow(-2.1, -16.8, 6, hexA(col, .9), .5);
-  drawGlow(2.1, -16.8, 6, hexA(col, .9), .5);
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.save();
-  ctx.translate(-2.1, -16.8); ctx.rotate(.2);
-  ctx.fillStyle = hexA(col, .95);
-  ctx.fillRect(-1.4, -.45, 2.8, .9);
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(-1.0, -.2, 2.0, .4);
-  ctx.restore();
-  ctx.save();
-  ctx.translate(2.1, -16.8); ctx.rotate(-.2);
-  ctx.fillStyle = hexA(col, .95);
-  ctx.fillRect(-1.4, -.45, 2.8, .9);
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(-1.0, -.2, 2.0, .4);
-  ctx.restore();
+  /* glowing eye lines — the only face */
+  eyeSlits(0, hY + hR * .14, 2.7, .82, col, 4.5, .09);
 
   /* staff */
   ctx.strokeStyle = '#463622'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(11.5, 17); ctx.lineTo(15.5, -11); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(13.6, 17.5); ctx.lineTo(17.2, -10.4); ctx.stroke();
   ctx.lineCap = 'butt';
   ctx.strokeStyle = 'rgba(226,196,138,.5)'; ctx.lineWidth = .9;
-  ctx.beginPath(); ctx.moveTo(11.9, 16); ctx.lineTo(15.1, -10.4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(14, 16.5); ctx.lineTo(16.8, -9.8); ctx.stroke();
   /* crystal + ring */
   ctx.globalCompositeOperation = 'lighter';
-  drawGlow(15.5, -14.5, 27 + Math.sin(T * 4) * 4, hexA(col, .55), 1);
+  drawGlow(17.2, -13.9, 27 + Math.sin(T * 4) * 4, hexA(col, .55), 1);
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = '#ffffff';
   ctx.beginPath();
-  ctx.moveTo(15.5, -21); ctx.lineTo(18, -14.5); ctx.lineTo(15.5, -8); ctx.lineTo(13, -14.5); ctx.closePath(); ctx.fill();
+  ctx.moveTo(17.2, -20.4); ctx.lineTo(19.7, -13.9); ctx.lineTo(17.2, -7.4); ctx.lineTo(14.7, -13.9); ctx.closePath(); ctx.fill();
   ctx.fillStyle = hexA(col, .9);
   ctx.beginPath();
-  ctx.moveTo(15.5, -19.6); ctx.lineTo(17.1, -14.5); ctx.lineTo(15.5, -9.4); ctx.lineTo(13.9, -14.5); ctx.closePath(); ctx.fill();
+  ctx.moveTo(17.2, -19); ctx.lineTo(18.8, -13.9); ctx.lineTo(17.2, -8.8); ctx.lineTo(15.6, -13.9); ctx.closePath(); ctx.fill();
   ctx.strokeStyle = hexA(col, .8); ctx.lineWidth = .9;
-  ctx.beginPath(); ctx.ellipse(15.5, -14.5, 5.2, 1.7, Math.sin(T * .6) * .6, 0, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(17.2, -13.9, 5.2, 1.7, Math.sin(T * .6) * .6, 0, TAU); ctx.stroke();
 
   /* marker chevron above the hero */
   const cvm = 0.5 + Math.sin(T * 3) * 0.5;
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = 'rgba(255,255,255,' + (0.35 + cvm * 0.3) + ')';
   ctx.beginPath();
-  ctx.moveTo(0, -37.5 - cvm * 2); ctx.lineTo(3.4, -32.5); ctx.lineTo(-3.4, -32.5);
+  ctx.moveTo(0, -33.6 - cvm * 2); ctx.lineTo(3.4, -28.8); ctx.lineTo(-3.4, -28.8);
   ctx.closePath(); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
 
   /* familiar */
   const fa = T * 1.7;
-  const fx = Math.cos(fa) * 17, fy = Math.sin(fa) * 8 - 12;
+  const fx = Math.cos(fa) * 21, fy = Math.sin(fa) * 9 - 14;
   ctx.globalCompositeOperation = 'lighter';
   drawGlow(fx, fy, 11, hexA(col, .6), 1);
   ctx.fillStyle = '#fff';
@@ -5114,7 +5201,7 @@ function draw() {
     const wx = c.x + (sx - W / 2) / ZOOM, wy = c.y + (sy - H / 2) / ZOOM;
     const ox = Game.px, oy = Game.py;
     Game.px = wx; Game.py = wy;
-    HERO_SCALE = W > H ? 2.4 : 1.9;
+    HERO_SCALE = W > H ? 2.9 : 2.25;
     drawPlayer();
     HERO_SCALE = 1.5;
     Game.px = ox; Game.py = oy;
