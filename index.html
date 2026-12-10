@@ -133,6 +133,13 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   box-shadow:0 5px 16px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.1);overflow:hidden;transition:transform .1s;
   border-color:var(--sc,rgba(255,255,255,.16))}
 .slotmini:active{transform:scale(.94)}
+.slotmini.active{border-color:var(--sc,#9fd6ff);
+  box-shadow:0 5px 16px rgba(0,0,0,.55),0 0 0 2px var(--sc,#9fd6ff),0 0 20px rgba(160,230,255,.4),inset 0 1px 0 rgba(255,255,255,.22);
+  transform:translateY(-4px)}
+.slotmini.active .gl{filter:drop-shadow(0 0 10px currentColor)}
+.slotmini .actmark{position:absolute;top:2px;right:4px;font-size:7px;color:var(--sc,#9fd6ff);
+  text-shadow:0 0 6px currentColor;animation:actblink 1.4s ease-in-out infinite}
+@keyframes actblink{0%,100%{opacity:.55}50%{opacity:1}}
 .slotmini .gl{font-size:21px;line-height:1;color:var(--sc,#9fd6ff);filter:drop-shadow(0 0 7px currentColor)}
 .slotmini .nm{font-size:8px;color:#cfc6ea;max-width:52px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-top:2px;letter-spacing:-.02em}
 .slotmini .fuse{position:absolute;top:2px;right:4px;font-size:8px;font-weight:900;color:#ffe07a;text-shadow:0 0 6px rgba(255,190,60,.8)}
@@ -428,7 +435,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
       <span class="t-feat"><i>◈</i>구역 4곳 · 보스 3종</span>
     </div>
     <div class="t-hints" id="hints">
-      <span><b>WASD</b> 이동</span><span><b>SPACE</b> 대시</span><span><b>TAB</b> 조합</span><span><b>M</b> 소리</span>
+      <span><b>WASD</b> 이동</span><span><b>SPACE</b> 대시</span><span><b>1~4</b> 공격 선택</span><span><b>TAB</b> 조합</span>
     </div>
   </div>
 </div>
@@ -723,7 +730,10 @@ const Input = {
       if (k.toLowerCase() === 'm') UI.toggleSound();
       if (k === 'Escape') UI.escape();
       if (k === 'Enter' && G.state === 'title') Game.start();
-      if (k === '1' || k === '2' || k === '3') UI.pickByKey(+k - 1);
+      if (k === '1' || k === '2' || k === '3' || k === '4') {
+        if (G.state === 'levelup') UI.pickByKey(+k - 1);
+        else if (G.state === 'play') Game.setActiveSlot(+k - 1);
+      }
     }, { passive: false });
     addEventListener('keyup', (e) => { this.keys[e.key.toLowerCase()] = false; });
     addEventListener('blur', () => { this.keys = Object.create(null); this.joy.on = false; this.joy.id = -1; });
@@ -1313,6 +1323,7 @@ const G = {
   parts: { core: {}, elem: {}, rune: {} },
   slots: [null, null, null, null],
   slotCount: 1,
+  activeSlot: 0,
   equipped: [],
   resonance: {},
   pendingLevels: 0,
@@ -1339,6 +1350,7 @@ function resetRun() {
   G.parts = { core: { blade: 1, spin: 1 }, elem: { fire: 1, frost: 1 }, rune: { multi: 1 } };
   G.slots = [{ cores: ['blade'], elems: [], runes: [] }, null, null, null];
   G.slotCount = 1;
+  G.activeSlot = 0;
   G.equipped = [];
   G.resonance = {};
   G.pendingLevels = 0;
@@ -1502,6 +1514,10 @@ function rebuildSkills() {
   }
   G.resonance = {};
   for (const k in res) if (res[k] >= 2) G.resonance[k] = res[k];
+  /* the selected slot must always be one that actually has an attack */
+  if (!G.equipped.some((s) => s.idx === G.activeSlot)) {
+    G.activeSlot = G.equipped.length ? G.equipped[0].idx : 0;
+  }
   UI.renderDock();
 }
 
@@ -1573,7 +1589,7 @@ const UI = {
     try { G.best = parseFloat(localStorage.getItem('sf_best') || '0') || 0; } catch (e) {}
     this.renderBest();
     if (('ontouchstart' in window) || navigator.maxTouchPoints > 0) {
-      $('hints').innerHTML = '<span><b>드래그</b> 이동</span><span><b>대시</b> 버튼</span><span><b>조합</b> 버튼</span>';
+      $('hints').innerHTML = '<span><b>드래그</b> 이동</span><span><b>슬롯 탭</b> 공격 선택</span><span><b>조합</b> 버튼</span>';
     }
     this.setStage(0, true);
   },
@@ -1597,8 +1613,8 @@ const UI = {
     if (!el) return;
     const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
     el.innerHTML = txt || (touch
-      ? '화면을 <b>드래그</b>해 이동 · <b>조합</b>으로 마법 제작'
-      : '<b>WASD</b> 이동 · <b>SPACE</b> 대시 · <b>TAB</b> 조합');
+      ? '화면을 <b>드래그</b>해 이동 · <b>슬롯 탭</b>으로 공격 선택 · <b>조합</b>으로 마법 제작'
+      : '<b>WASD</b> 이동 · <b>SPACE</b> 대시 · <b>1~4</b> 공격 선택 · <b>TAB</b> 조합');
     el.classList.add('on');
     clearTimeout(this.hintT);
     this.hintT = setTimeout(() => el.classList.remove('on'), 6500);
@@ -1675,8 +1691,10 @@ const UI = {
           <span class="sl">${i + 1}</span><span class="locklv">LV${SLOT_LV[i]}</span></button>`;
       } else {
         const nm = cs.length ? cs.map((k) => CORES[k].name).join('·') : '비어 있음';
-        html += `<button class="slotmini" data-slot="${i}" style="--sc:${core ? col : 'rgba(255,255,255,.16)'}" aria-label="${s ? skillName(s) : '빈 슬롯'}">
+        const act = i === G.activeSlot && cs.length > 0;
+        html += `<button class="slotmini${act ? ' active' : ''}" data-slot="${i}" aria-pressed="${act}" style="--sc:${core ? col : 'rgba(255,255,255,.16)'}" aria-label="${s ? skillName(s) : '빈 슬롯'}">
           <span class="sl">${i + 1}</span>
+          ${act ? '<span class="actmark">▶</span>' : ''}
           ${core ? `<span class="lvup on"></span>` : ''}
           ${cs.length > 1 ? `<span class="fuse">×${cs.length}</span>` : ''}
           <span class="gl">${core ? core.glyph : '+'}</span>
@@ -1689,7 +1707,13 @@ const UI = {
     dock.querySelectorAll('.slotmini').forEach((el) => {
       el.addEventListener('click', () => {
         if (G.state !== 'play') return;
-        this.openCraft(+el.dataset.slot);
+        const i = +el.dataset.slot;
+        if (i >= G.slotCount) { this.toast('슬롯 ' + (i + 1) + '은(는) LV ' + SLOT_LV[i] + '에 해금돼요', 'cyan'); return; }
+        /* empty slot: go and build one, keep the current attack running */
+        if (!G.slots[i] || slotCores(G.slots[i]).length === 0) { this.openCraft(i); this.toast('빈 슬롯 · 부품을 끼워 마법을 만드세요', 'gold'); return; }
+        /* the slot already attacking: tap again to edit it */
+        if (G.activeSlot === i) { this.openCraft(i); return; }
+        Game.setActiveSlot(i);
       });
     });
     this.lastHud.cd = '';
@@ -1724,7 +1748,7 @@ const UI = {
       const ring = el.querySelector('.cdring');
       if (!ring) continue;
       let p = 0;
-      if (sk) {
+      if (sk && i === G.activeSlot) {
         let best = 1;
         for (const sub of sk.parts) {
           if (sub.kind === 'orbit') continue;
@@ -1811,7 +1835,7 @@ const UI = {
       power: { kind: '강화', nm: '마력 각성', dc: '모든 공격 피해 +12%', glyph: '✹', c1: '#ffb066', c2: '#ff5d5d' },
       power2: { kind: '강화', nm: '룬 공명', dc: '피해 +9% · 범위 +8%', glyph: '✺', c1: '#ffd479', c2: '#ff8a3d' },
       crit: { kind: '강화', nm: '예리한 감각', dc: '치명타 확률 +8% · 치명타 피해 +15%', glyph: '✧', c1: '#ff9fd0', c2: '#c15bff' },
-      heal: { kind: '회복', nm: '생명의 물약', dc: '체력 45 회복', glyph: '✚', c1: '#86f5a8', c2: '#3dbb7a' },
+      heal: { kind: '회복', nm: '생명의 물약', dc: '체력 30 회복', glyph: '✚', c1: '#86f5a8', c2: '#3dbb7a' },
       move: { kind: '강화', nm: '질풍의 발걸음', dc: '이동 속도 +10%', glyph: '≫', c1: '#9cd0ff', c2: '#5f7bff' }
     };
     if (F[c.type]) {
@@ -1839,7 +1863,7 @@ const UI = {
     if (c.type === 'power') { G.power *= 1.12; this.toast('마력 각성 · 피해 +12%', 'gold'); }
     else if (c.type === 'power2') { G.power *= 1.09; G.area *= 1.08; this.toast('룬 공명 · 피해 +9% · 범위 +8%', 'gold'); }
     else if (c.type === 'crit') { G.critChance = (G.critChance || 0.05) + 0.08; G.critMul = (G.critMul || 1.6) + 0.15; this.toast('예리한 감각 · 치명타 강화', 'gold'); }
-    else if (c.type === 'heal') { G.hp = Math.min(G.maxhp, G.hp + 45); this.toast('생명의 물약 · 체력 회복', 'cyan'); }
+    else if (c.type === 'heal') { G.hp = Math.min(G.maxhp, G.hp + 30); this.toast('생명의 물약 · 체력 회복', 'cyan'); }
     else if (c.type === 'move') { G.moveMul *= 1.1; this.toast('질풍의 발걸음 · 이동 +10%', 'cyan'); }
     else {
       G.parts[c.type][c.key] = (G.parts[c.type][c.key] || 0) + 1;
@@ -1882,6 +1906,10 @@ const UI = {
   closeCraft() {
     this.hide('craft');
     if (G.state === 'craft') G.state = 'play';
+    /* whatever slot was just worked on is the one that fights */
+    if (G.state === 'play' && G.slots[this.craftSlot] && slotCores(G.slots[this.craftSlot]).length) {
+      Game.setActiveSlot(this.craftSlot, { silent: true });
+    }
   },
   toggleCraft() {
     if (G.state === 'title' || G.state === 'over' || G.state === 'levelup') return;
@@ -2431,7 +2459,7 @@ const Game = {
 
     for (let i = this.trails.length - 1; i >= 0; i--) { this.trails[i].t -= dt; if (this.trails[i].t <= 0) this.trails.splice(i, 1); }
 
-    if (G.buff.regen > 0) { G.buff.regen -= dt; G.hp = Math.min(G.maxhp, G.hp + 7 * dt); }
+    if (G.buff.regen > 0) { G.buff.regen -= dt; G.hp = Math.min(G.maxhp, G.hp + 3 * dt); }
 
     for (const c of World.circles) {
       const inside = Math.hypot(this.px - c.x, this.py - c.y) < c.r;
@@ -2456,9 +2484,9 @@ const Game = {
     for (const s of World.shrines) {
       s.cd = Math.max(0, s.cd - dt);
       if (s.cd <= 0 && Math.hypot(this.px - s.x, this.py - s.y) < s.r + 26 && G.hp < G.maxhp * 0.96) {
-        const heal = Math.min(G.maxhp - G.hp, 40);
+        const heal = Math.min(G.maxhp - G.hp, 18);
         if (heal > 0.5) {
-          G.hp += heal; s.cd = 26; G.buff.regen = Math.max(G.buff.regen, 8);
+          G.hp += heal; s.cd = 48; G.buff.regen = Math.max(G.buff.regen, 5);
           this.effects.push({ type: 'rune', x: s.x, y: s.y, t: 0, dur: 1, color: '#86f5a8', r: 60 });
           UI.toast('회복의 샘 · +' + Math.floor(heal), 'cyan');
           Snd.gem();
@@ -2469,7 +2497,7 @@ const Game = {
   },
 
   hurtPlayer(dmg, srcX, srcY) {
-    if (this.invuln > 0 || G.state !== 'play') return;
+    if (this.invuln > 0 || G.state !== 'play' || this.immortal) return;
     G.hp -= dmg;
     this.invuln = 0.6;
     this.flash = 0.55;
@@ -2503,7 +2531,7 @@ const Game = {
   },
 
   /* remove everything already launched by a slot */
-  purgeSlot(i) {
+  purgeSlot(i, quiet) {
     for (let k = this.bullets.length - 1; k >= 0; k--) {
       const b = this.bullets[k];
       if (b.sk && b.sk.idx === i) this.bullets.splice(k, 1);
@@ -2518,11 +2546,33 @@ const Game = {
     }
     for (const sk of G.equipped) if (sk.idx === i) for (const sub of sk.parts) if (sub.hitCd) sub.hitCd.clear();
     this.fires = 0;
+    if (quiet) return;
     UI.toast('슬롯 ' + (i + 1) + ' 공격 정리', 'rose');
     Snd.tone(260, .14, 'sine', .04, 120);
     for (let k = 0; k < 8; k++) {
       const a = rnd(TAU);
       this.particles.push({ x: this.px, y: this.py, vx: Math.cos(a) * rnd(90, 20), vy: Math.sin(a) * rnd(90, 20), life: .35, max: .35, size: 3, color: '#ff7d9c', glow: true });
+    }
+  },
+
+  /* only one slot attacks at a time: the player picks it from the dock */
+  setActiveSlot(i, opts) {
+    opts = opts || {};
+    if (!(i >= 0 && i < 4)) return;
+    if (i >= G.slotCount) {
+      if (!opts.silent) UI.toast('슬롯 ' + (i + 1) + '은(는) LV ' + SLOT_LV[i] + '에 해금돼요', 'cyan');
+      return;
+    }
+    const prev = G.activeSlot;
+    if (prev === i) return;
+    G.activeSlot = i;
+    /* everything the previous slot had in flight goes away now */
+    this.purgeSlot(prev, true);
+    UI.renderDock();
+    if (!opts.silent) {
+      const sk = G.equipped.find((s) => s.idx === i);
+      UI.toast('슬롯 ' + (i + 1) + (sk ? ' · ' + sk.name : ' · 비어 있음'), 'cyan');
+      Snd.tone(620, .07, 'sine', .04, 880);
     }
   },
 
@@ -2544,7 +2594,7 @@ const Game = {
       this.drops.push({ x: p.x, y: p.y, type: 'part', part: unowned, t: 0, ph: rnd(TAU), vy: -70 });
       this.popup('부품!', p.x, p.y - 18, '#ffd479');
       Snd.coin();
-    } else if (rr < 0.5) {
+    } else if (rr < 0.38) {
       this.drops.push({ x: p.x, y: p.y, type: Math.random() < .5 ? 'heal' : 'life', t: 0, ph: rnd(TAU), vy: -60 });
     } else {
       this.gems.push({ x: p.x, y: p.y, v: 3, t: 0, vx: rnd(60, -60), vy: rnd(-40, -120), ph: rnd(TAU) });
@@ -2607,10 +2657,6 @@ const Game = {
     G.combo = (G.comboT > 0 ? G.combo : 0) + 1;
     G.comboT = 2.3;
     if (G.combo > G.bestCombo) G.bestCombo = G.combo;
-    if (G.combo > 0 && G.combo % 20 === 0 && G.hp < G.maxhp) {
-      G.hp = Math.min(G.maxhp, G.hp + 4);
-      this.popup('콤보 회복 +4', this.px, this.py - 44, '#86f5a8');
-    }
     const isBoss = e.boss, isElite = e.elite;
     this.shakeAdd(isBoss ? 20 : isElite ? 6 : 1.5);
     if (isBoss || isElite) this.hitstop = Math.max(this.hitstop, 0.08);
@@ -2633,7 +2679,7 @@ const Game = {
         vx: rnd(90, -90), vy: rnd(-70, -160), ph: rnd(TAU) });
     }
     /* heal orbs */
-    if (!isBoss && !isElite && Math.random() < (G.hp < G.maxhp * 0.55 ? 0.12 : 0.05)) {
+    if (!isBoss && !isElite && Math.random() < (G.hp < G.maxhp * 0.4 ? 0.012 : 0.003)) {
       this.drops.push({ x: e.x, y: e.y, type: 'life', t: 0, ph: rnd(TAU), vy: -60 });
     }
     /* leech rune */
@@ -2645,7 +2691,7 @@ const Game = {
     if (isElite) {
       const un = this.randomUnownedPart();
       if (un) this.drops.push({ x: e.x, y: e.y, type: 'part', part: un, t: 0, ph: rnd(TAU), vy: -90 });
-      if (Math.random() < 0.55) this.drops.push({ x: e.x + 18, y: e.y, type: 'heal', t: 0, ph: rnd(TAU), vy: -70 });
+      if (Math.random() < 0.35) this.drops.push({ x: e.x + 18, y: e.y, type: 'heal', t: 0, ph: rnd(TAU), vy: -70 });
       this.drops.push({ x: e.x - 18, y: e.y, type: 'life', t: 0, ph: rnd(TAU), vy: -80 });
       this.popup('정예 처치', e.x, e.y - 34, '#ffd479', true);
     }
@@ -2853,8 +2899,10 @@ const Game = {
   },
 
   updateOrbits(dt) {
-    for (const sk of G.equipped) for (const sub of sk.parts) {
-      if (sub.kind !== 'orbit') continue;
+    for (const sk of G.equipped) {
+      if (sk.idx !== G.activeSlot) continue;
+      for (const sub of sk.parts) {
+        if (sub.kind !== 'orbit') continue;
       sub.angle += sub.spd * dt * (G.buff.haste > 0 ? 1.5 : 1);
       const R = sub.radius * 0.5;
       for (let i = 0; i < sub.count; i++) {
@@ -2881,6 +2929,7 @@ const Game = {
         }
       }
       if (sub.hitCd.size > 400) sub.hitCd.clear();
+      }
     }
   },
 
@@ -3005,7 +3054,9 @@ const Game = {
   /* ---------- enemies ---------- */
   spawnEnemy(type, x, y, elite) {
     const d = ENEMY[type] || ENEMY.slime;
-    const scale = 1 + G.time / 58 + Math.pow(G.time / 150, 1.35);
+    /* v4: only one attack slot fires at a time, so the curve is eased to
+       keep the clear rate where the old multi-slot version had it */
+    const scale = (1 + G.time / 58 + Math.pow(G.time / 150, 1.35)) * 0.65;
     const tint = STAGES[this.stage].spawnTint;
     const col = tint ? mixHex(d.color, tint, 0.3) : d.color;
     const e = {
@@ -3027,7 +3078,7 @@ const Game = {
     const a = rnd(TAU);
     const x = clamp(this.px + Math.cos(a) * 230, 140, MAP - 140);
     const y = clamp(this.py + Math.sin(a) * 230, 140, MAP - 140);
-    const hp = def.hp * (1 + G.time / 210 + Math.pow(G.time / 200, 1.5));
+    const hp = def.hp * (1 + G.time / 210 + Math.pow(G.time / 200, 1.5)) * 0.7;
     const e = {
       id: this.uid++, type: 'boss', x, y, r: 50, color: def.color, ring: def.ring, bossIdx: def.shape,
       hp, maxhp: hp, spd: 42, dmg: 26, xp: 45, flash: 0, ph: 0, boss: true, name: def.name,
@@ -3346,7 +3397,6 @@ const Game = {
       }
       if (d < this.pr + 10) {
         G.xp += g.v;
-        G.hp = Math.min(G.maxhp, G.hp + 0.25);
         this.gems.splice(i, 1);
         Snd.gem();
         this.particles.push({ x: g.x, y: g.y, vx: rnd(50, -50), vy: rnd(-20, -60), life: .3, max: .3, size: 4, color: '#8fe8ff', glow: true });
@@ -3359,8 +3409,8 @@ const Game = {
       if (d0.vy !== undefined) { d0.y += d0.vy * dt; d0.vy *= Math.pow(0.02, dt); }
       const dd = Math.hypot(d0.x - this.px, d0.y - this.py);
       if (dd < this.pr + 24) {
-        if (d0.type === 'heal') { G.hp = Math.min(G.maxhp, G.hp + 18); UI.toast('회복 +18', 'cyan'); this.popup('+18', this.px, this.py - 30, '#86f5a8'); }
-        else if (d0.type === 'life') { G.hp = Math.min(G.maxhp, G.hp + 14); this.popup('+14', this.px, this.py - 30, '#ff9db4'); Snd.gem(); }
+        if (d0.type === 'heal') { G.hp = Math.min(G.maxhp, G.hp + 8); this.popup('+8', this.px, this.py - 30, '#86f5a8'); Snd.gem(); }
+        else if (d0.type === 'life') { G.hp = Math.min(G.maxhp, G.hp + 6); this.popup('+6', this.px, this.py - 30, '#ff9db4'); Snd.gem(); }
         else if (d0.type === 'part' && d0.part) {
           G.parts[d0.part.type][d0.part.key] = (G.parts[d0.part.type][d0.part.key] || 0) + 1;
           UI.toast('부품 획득 · ' + PART_SETS[d0.part.type][d0.part.key].name + ' — 조합에서 장착', 'gold');
@@ -3378,7 +3428,7 @@ const Game = {
       G.level++;
       G.xpNext = Math.round(G.xpNext * 1.26 + 5);
       G.maxhp += 2;
-      G.hp = Math.min(G.maxhp, G.hp + 18);
+      G.hp = Math.min(G.maxhp, G.hp + 4);
       this.effects.push({ type: 'rune', x: this.px, y: this.py, t: 0, dur: 0.95, color: '#ffe08a', r: 90 });
       this.effects.push({ type: 'ring', x: this.px, y: this.py, r: 20, max: 240, t: 0, dur: 0.6, color: '#ffe08a', hits: new Set(), noDmg: true });
       this.popup('LEVEL UP', this.px, this.py - 54, '#ffe08a', true);
@@ -3470,7 +3520,9 @@ const Game = {
       this.updatePlayer(dt);
       this.updateEnemies(dt);
       this.updateEnemyBullets(dt);
+      /* only the slot the player has selected fires — one at a time */
       for (const sk of G.equipped) {
+        if (sk.idx !== G.activeSlot) continue;
         for (const sub of sk.parts) {
           if (sub.kind === 'orbit') continue;
           sub.timer -= dt * (G.buff.haste > 0 ? 1.55 : 1);
@@ -3493,7 +3545,7 @@ const Game = {
     this.updateCamera(dt);
   },
   updateAura() {
-    const first = G.equipped[0];
+    const first = G.equipped.find((s) => s.idx === G.activeSlot) || G.equipped[0];
     this.auraColor = first ? first.color : '#a9e7ff';
   }
 };
@@ -3987,9 +4039,12 @@ function cachedPath(key, build) {
 }
 const k1 = (v) => v.toFixed(1);
 
-/* robe outline: bell skirt, wavy hem, collar dip under the head disc */
+/* robe outline: bell skirt, wavy hem, collar dip under the head disc.
+   o.dip = how far the front of the collar sinks below the shoulder line,
+   as a fraction of the head radius — shallow leaves room for a neck. */
 function robeShape(o) {
-  const key = 'r' + k1(o.headR) + ',' + k1(o.shW) + ',' + k1(o.shY) + ',' + k1(o.hemY) + ',' + k1(o.hemW) + ',' + k1(o.wave) + ',' + o.bumps;
+  const dip = o.dip == null ? .66 : o.dip;
+  const key = 'r' + k1(o.headR) + ',' + k1(o.shW) + ',' + k1(o.shY) + ',' + k1(o.hemY) + ',' + k1(o.hemW) + ',' + k1(o.wave) + ',' + o.bumps + ',' + k1(dip);
   return cachedPath(key, (p) => {
     const hy = o.hemY, sw = o.shW, sy = o.shY, hw = o.hemW, hR = o.headR;
     const midY = sy + (hy - sy) * .5, n = o.bumps || 3;
@@ -4000,9 +4055,37 @@ function robeShape(o) {
       p.quadraticCurveTo((x0 + x1) / 2, hy + (i % 2 ? o.wave * .35 : o.wave), x1, hy - 2.4);
     }
     p.quadraticCurveTo(sw * .8 + hw * .46, midY, sw, sy);
-    p.quadraticCurveTo(sw * .62, sy + hR * .52, 0, sy + hR * .66);
-    p.quadraticCurveTo(-sw * .62, sy + hR * .52, -sw, sy);
+    p.quadraticCurveTo(sw * .62, sy + hR * dip * .8, 0, sy + hR * dip);
+    p.quadraticCurveTo(-sw * .62, sy + hR * dip * .8, -sw, sy);
     p.closePath();
+  });
+}
+
+/* neck colour memo: same cloth tint for every frame of the same monster */
+const _neckCols = new Map();
+function neckColor(col) {
+  let c = _neckCols.get(col);
+  if (!c) {
+    c = mixHex(col, '#16203a', .74);
+    if (_neckCols.size > 60) _neckCols.clear();
+    _neckCols.set(col, c);
+  }
+  return c;
+}
+
+/* short neck column between chin and collar (drawn under the head) */
+function neckShape(o) {
+  const hR = o.headR, sy = o.shY, dip = o.dip == null ? .66 : o.dip;
+  const top = o.headY + hR * .55;
+  const bot = sy + hR * dip + hR * .12;
+  const wt = hR * .33, wb = hR * .45;
+  const key = 'k' + k1(hR) + ',' + k1(sy) + ',' + k1(dip) + ',' + k1(o.headY);
+  return cachedPath(key, (q) => {
+    q.moveTo(-wt, top);
+    q.quadraticCurveTo(-wt * 1.12, (top + bot) * .5, -wb, bot);
+    q.quadraticCurveTo(0, bot + hR * .22, wb, bot);
+    q.quadraticCurveTo(wt * 1.12, (top + bot) * .5, wt, top);
+    q.closePath();
   });
 }
 
@@ -4056,6 +4139,22 @@ function robeCloth(o) {
   ctx.strokeStyle = hexA(o.rim, o.rimA == null ? .8 : o.rimA);
   ctx.lineWidth = o.simple ? lw * .66 : lw;
   ctx.stroke(robeRim(o));
+  /* the neck: drawn here so the head, painted next, sits on top of it */
+  if (o.neck !== false) {
+    const np = neckShape(o);
+    if (o.simple) {
+      ctx.fillStyle = o.flatNeck || mixC(o.col, '#08050f', .9);
+    } else {
+      const nc = o.neckCol || neckColor(o.col);
+      ctx.fillStyle = nc;
+    }
+    ctx.fill(np);
+    if (!o.simple) {
+      ctx.strokeStyle = hexA(o.col, .34);
+      ctx.lineWidth = lw * .7;
+      ctx.stroke(np);
+    }
+  }
   if (o.simple || o.noMarks) return;
   ctx.strokeStyle = hexA(o.rim, .24); ctx.lineWidth = lw * .62;
   ctx.stroke(robeMarks(o));
@@ -4089,22 +4188,124 @@ function roundHead(o) {
   ctx.strokeStyle = hexA(o.rim, o.rimA == null ? .85 : o.rimA);
   ctx.lineWidth = lw * .78;
   ctx.stroke(arc);
+  /* shade pooling under the chin so the neck reads as a separate column */
+  if (o.neck !== false) {
+    const sg = cachedGrad('chin|' + k1(r), () => {
+      const g2 = ctx.createRadialGradient(0, r * .74, r * .12, 0, r * .74, r * .92);
+      g2.addColorStop(0, 'rgba(4,2,10,.62)');
+      g2.addColorStop(.55, 'rgba(4,2,10,.34)');
+      g2.addColorStop(1, 'rgba(4,2,10,0)');
+      return g2;
+    });
+    ctx.fillStyle = sg;
+    ctx.beginPath(); ctx.ellipse(0, r * .7, r * 1.02, r * .6, 0, 0, TAU); ctx.fill();
+  }
   ctx.restore();
 }
 
-/* collar: cloth band crossing under the chin, welding head to robe */
+/* collar: a raised cloth band under the chin — the neck's bottom edge */
 function robeCollar(o) {
   const sy = o.shY, hR = o.headR, lw = o.lw || 1.5;
-  const key = 'c' + k1(o.shW) + ',' + k1(sy) + ',' + k1(hR);
+  const dip = o.dip == null ? .66 : o.dip;
+  const yc = sy + hR * dip, ctl = sy + hR * dip * .82, th = o.collarTh || hR * .26;
+  const key = 'c' + k1(o.shW) + ',' + k1(sy) + ',' + k1(hR) + ',' + k1(dip) + ',' + k1(th);
   const p = cachedPath(key, (q) => {
     q.moveTo(-o.shW * .99, sy - .4);
-    q.quadraticCurveTo(-o.shW * .62, sy + hR * .8, 0, sy + hR * .84);
-    q.quadraticCurveTo(o.shW * .62, sy + hR * .8, o.shW * .99, sy - .4);
+    q.quadraticCurveTo(-o.shW * .62, ctl, 0, yc);
+    q.quadraticCurveTo(o.shW * .62, ctl, o.shW * .99, sy - .4);
+    q.lineTo(o.shW * .99, sy - .4 + th);
+    q.quadraticCurveTo(o.shW * .62, ctl + th, 0, yc + th);
+    q.quadraticCurveTo(-o.shW * .62, ctl + th, -o.shW * .99, sy - .4 + th);
+    q.closePath();
   });
-  if (o.simple) return;
-  ctx.strokeStyle = hexA(o.col, .34); ctx.lineWidth = lw * 1.35; ctx.lineCap = 'round';
+  if (o.simple) {
+    ctx.fillStyle = mixC(o.col, '#08050f', .82);
+    ctx.fill(p);
+    return;
+  }
+  ctx.fillStyle = o.collarFill || mixHex(o.col, '#120c22', .62);
+  ctx.fill(p);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = hexA(o.rim, .62);
+  ctx.lineWidth = lw * .72;
   ctx.stroke(p);
-  ctx.lineCap = 'butt';
+}
+
+/* wizard hat: brim + bent cone. The brim hides the crown of the head, so
+   the hat, the face and the neck can never read as one shape again. */
+function drawHat(o) {
+  const r = o.headR, cy = o.headY, col = o.col, lw = o.lw || 1.7;
+  const by = cy - r * .46, rx = r * 1.5, ry = r * .24;
+  ctx.save();
+  ctx.translate(o.cx || 0, 0);
+  /* cone */
+  const tipX = -r * .34, tipY = cy - r * 2.0, bw = r * 1.12;
+  const p = cachedPath('hat' + k1(r), (q) => {
+    q.moveTo(-bw, by + ry * .1);
+    q.quadraticCurveTo(-bw * .58, cy - r * .95, tipX - r * .05, tipY + r * .04);
+    q.quadraticCurveTo(tipX + r * .1, tipY - r * .04, tipX + r * .16, tipY + r * .16);
+    q.quadraticCurveTo(bw * .5, cy - r * 1.02, bw, by + ry * .1);
+    q.closePath();
+  });
+  if (!o.simple) {
+    ctx.fillStyle = cachedGrad('hatg|' + col + '|' + k1(cy) + '|' + k1(tipY), () => {
+      const gg = ctx.createLinearGradient(0, tipY, 0, by + ry);
+      gg.addColorStop(0, mixHex(col, '#e8fbff', .62));
+      gg.addColorStop(.34, hexA(col, .95));
+      gg.addColorStop(.72, mixHex(col, '#1b2b44', .46));
+      gg.addColorStop(1, mixHex(col, '#0b1020', .74));
+      return gg;
+    });
+  } else {
+    ctx.fillStyle = mixC(col, '#0c1424', .5);
+  }
+  ctx.fill(p);
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = hexA(col, .92);
+  ctx.lineWidth = lw;
+  ctx.stroke(p);
+  if (!o.simple) {
+    /* the crease the tip bends along */
+    ctx.strokeStyle = hexA(col, .3);
+    ctx.lineWidth = lw * .7;
+    ctx.beginPath();
+    ctx.moveTo(-bw * .5, cy - r * .92);
+    ctx.quadraticCurveTo(-r * .1, cy - r * 1.3, tipX + r * .1, tipY + r * .3);
+    ctx.stroke();
+  }
+  /* brim */
+  ctx.beginPath();
+  ctx.ellipse(0, by, rx, ry, -.05, 0, TAU);
+  if (!o.simple) {
+    ctx.fillStyle = cachedGrad('brim|' + col + '|' + k1(by), () => {
+      const gg = ctx.createLinearGradient(0, by - ry, 0, by + ry);
+      gg.addColorStop(0, hexA(col, .62));
+      gg.addColorStop(.5, mixHex(col, '#14203a', .5));
+      gg.addColorStop(1, mixHex(col, '#080a16', .86));
+      return gg;
+    });
+  } else {
+    ctx.fillStyle = mixC(col, '#0c1424', .55);
+  }
+  ctx.fill();
+  ctx.strokeStyle = hexA(col, .8);
+  ctx.lineWidth = lw * .8;
+  ctx.stroke();
+  if (!o.simple) {
+    /* hat band + gem at the front of the brim */
+    ctx.beginPath();
+    ctx.ellipse(0, by - ry * .34, rx * .82, ry * .46, -.05, .1, Math.PI - .1);
+    ctx.strokeStyle = hexA(col, .4);
+    ctx.lineWidth = lw * .7;
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(0, by - ry * .1);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = hexA(col, .9);
+    ctx.fillRect(-r * .1, -r * .1, r * .2, r * .2);
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 /* the only face: glowing eye lines */
@@ -4137,7 +4338,7 @@ function enemyRobe(e, p) {
   const shW = headR * (p.sh || .95);
   return {
     col: e.color, rim, dark: e.dark || '#0b0912',
-    headR, headY, shW, shY: headY + headR * .42,
+    headR, headY, shW, shY: headY + headR * (p.shDrop || 1.02), dip: p.dip == null ? .2 : p.dip,
     hemY: s * (p.hem || 1.1), hemW: s * (p.hemW || .98),
     lw: p.lw || 1.5, wave: p.wave == null ? s * .1 : p.wave, bumps: p.bumps || 3,
     /* crowded screen: flat fills instead of gradient fills (same shape, same rim) */
@@ -4315,7 +4516,8 @@ function drawBoss(e) {
 
   const o = {
     col: e.color, rim: glowCol, dark: mixHex(e.color, '#0a0410', .84),
-    headR: s * .5, headY: -s * .54, shW: s * .48, shY: -s * .33,
+    headR: s * .5, headY: -s * .54, shW: s * .48, shY: -s * .33, dip: .58,
+    collarTh: s * .085, rimA: .6,
     hemY: s * 1.2, hemW: s * 1.14, lw: 2.6, wave: s * .07, bumps: 3
   };
 
@@ -4558,38 +4760,40 @@ function drawPlayer() {
 
   /* back halo */
   ctx.save();
-  ctx.translate(0, -13.5);
-  const hg2 = ctx.createRadialGradient(0, 0, 4, 0, 0, 30);
+  ctx.translate(0, -19.6);
+  const hg2 = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
   hg2.addColorStop(0, hexA(col, .18));
   hg2.addColorStop(1, hexA(col, 0));
   ctx.fillStyle = hg2;
-  ctx.beginPath(); ctx.arc(0, 0, 30, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.arc(0, 0, 34, 0, TAU); ctx.fill();
   ctx.strokeStyle = hexA(col, .2); ctx.lineWidth = 1;
   ctx.setLineDash([5, 9]);
-  ctx.beginPath(); ctx.arc(0, 0, 25.5, -2.5, -0.8); ctx.stroke();
-  ctx.beginPath(); ctx.arc(0, 0, 25.5, 0.8, 2.5); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, 29, -2.5, -0.8); ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, 29, 0.8, 2.5); ctx.stroke();
   ctx.setLineDash([]);
   ctx.fillStyle = hexA(col, .85);
   for (let i = 0; i < 4; i++) {
     const a = T * .45 + i * TAU / 4;
-    ctx.beginPath(); ctx.arc(Math.cos(a) * 25.5, Math.sin(a) * 25.5, 0.85, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.arc(Math.cos(a) * 29, Math.sin(a) * 29, 0.85, 0, TAU); ctx.fill();
   }
   ctx.restore();
 
-  /* ================= v3 body =================
-     a kid in one long wizard robe: the round hood-head flows
-     straight into the shoulders, robe falls to the hem, no legs */
-  const hR = 11.2;
-  const hY = -13.2;
+  /* ================= v4 body =================
+     a kid in one long wizard robe. A dark face disc sits inside a teal
+     cloth hood, and a short neck bridges the chin and the collar band,
+     so hood / head / neck / robe all read as separate shapes. */
+  const hR = 8.3;
+  const hY = -20.6;
   const RB = {
-    col, rim: col, dark: mixHex(col, '#1a1230', .74),
-    headR: hR, headY: hY, shW: hR * .95, shY: hY + hR * .42,
-    hemY: 20, hemW: 16.4, lw: 1.7, wave: 2.6, bumps: 3,
+    col, rim: col, dark: mixHex(col, '#150f2a', .8), thick: 1.52,
+    headR: hR, headY: hY, shW: hR * 1.06, shY: hY + hR * 1.12, dip: .22,
+    hemY: 18.6, hemW: 16.2, lw: 1.7, wave: 2.6, bumps: 3,
     top: hexA(col, .58), mid: '#2c2556', low: '#0a0718'
   };
 
   robeCloth(RB);
   roundHead(RB);
+  drawHat(RB);
   robeCollar(RB);
 
   /* chest sigil */
@@ -4601,7 +4805,7 @@ function drawPlayer() {
   ctx.fill();
 
   /* glowing eye lines — the only face */
-  eyeSlits(0, hY + hR * .14, 2.7, .82, col, 4.5, .09);
+  eyeSlits(0, hY + hR * .2, hR * .3, hR * .085, col, hR * .46, .09);
 
   /* staff */
   ctx.strokeStyle = '#463622'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
@@ -4622,20 +4826,22 @@ function drawPlayer() {
   ctx.strokeStyle = hexA(col, .8); ctx.lineWidth = .9;
   ctx.beginPath(); ctx.ellipse(17.2, -13.9, 5.2, 1.7, Math.sin(T * .6) * .6, 0, TAU); ctx.stroke();
 
-  /* marker chevron above the hero */
+  /* marker chevron floating above the hat */
   const cvm = 0.5 + Math.sin(T * 3) * 0.5;
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = 'rgba(255,255,255,' + (0.35 + cvm * 0.3) + ')';
+  ctx.strokeStyle = 'rgba(255,255,255,' + (0.3 + cvm * 0.35) + ')';
+  ctx.lineWidth = 1.7; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(0, -33.6 - cvm * 2); ctx.lineTo(3.4, -28.8); ctx.lineTo(-3.4, -28.8);
-  ctx.closePath(); ctx.fill();
+  ctx.moveTo(-3.4, -45.2); ctx.lineTo(0, -42.4 - cvm * 1.4); ctx.lineTo(3.4, -45.2);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
   ctx.globalCompositeOperation = 'source-over';
 
-  /* familiar */
+  /* familiar — a wisp circling the staff crystal */
   const fa = T * 1.7;
-  const fx = Math.cos(fa) * 21, fy = Math.sin(fa) * 9 - 14;
+  const fx = 17.2 + Math.cos(fa) * 6.5, fy = -13.9 + Math.sin(fa) * 4.6;
   ctx.globalCompositeOperation = 'lighter';
-  drawGlow(fx, fy, 11, hexA(col, .6), 1);
+  drawGlow(fx, fy, 7, hexA(col, .55), 1);
   ctx.fillStyle = '#fff';
   ctx.beginPath(); ctx.arc(fx, fy, 1.9, 0, TAU); ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
@@ -5280,6 +5486,7 @@ function boot() {
           parts: JSON.parse(JSON.stringify(G.parts)),
           slots: JSON.parse(JSON.stringify(G.slots)),
           slotCount: G.slotCount, stage: Game.stage, stageName: STAGES[Game.stage].name,
+          activeSlot: G.activeSlot,
           teamDps: Math.round(teamDps()),
           equipped: G.equipped.map((s) => ({ name: s.name, dps: Math.round(dpsOf(s)), dmg: +s.dmg.toFixed(1), cd: +s.cd.toFixed(2), kind: s.kind, elem: s.elem, rune: s.rune, timer: +s.timer.toFixed(2) })),
           fires: Game.fires || 0, lastBulletElem: Game.lastBulletElem, lastBulletCore: Game.lastBulletCore, elemCounts: Game.elemCounts || {},
@@ -5303,18 +5510,24 @@ function boot() {
       equipMulti(i, cores, elems, runes) { G.slots[i] = { cores: cores || [], elems: elems || [], runes: runes || [] }; rebuildSkills(); },
       pickPart(type, key) { UI.pickChoice({ type, key }); },
       purge(i) { Game.purgeSlot(i); },
+      setActive(i) { Game.setActiveSlot(i, { silent: true }); },
+      noSkills() { G.equipped = []; },
+      clearFx() { Game.bullets.length = 0; Game.effects.length = 0; Game.numbers.length = 0; Game.hazards.length = 0; },
       fire(i) { const sk = G.equipped.find((s) => s.idx === i); if (sk) for (const sub of sk.parts) if (sub.kind !== 'orbit') Game.fireSkill(sub); },
       spawnBoss(i) { Game.spawnBoss(i || 0); },
       spawnAt(type, x, y, elite) { const e = Game.spawnEnemy(type, Game.px + x, Game.py + y, elite); return e.id; },
       stopSpawn() { Game.spawnT = 9999; Game.eliteT = -9999; Game.bossT = -9999; },
       spawn(type, n) { for (let i = 0; i < (n || 1); i++) Game.spawnEnemy(type, Game.px + rnd(140, -140), Game.py + rnd(140, -140), false); },
       god() { G.hp = 9999; G.maxhp = 9999; },
+      immortal(v) { Game.immortal = !!v; },
       setHp(hp, max) { G.maxhp = max || 120; G.hp = hp || G.maxhp; },
       hurt(n) { Game.invuln = 0; Game.hurtPlayer(n || 50); },
       killAll() { for (const e of Game.enemies) Game.damageEnemy(e, 99999); },
       bossInfo() { const b = Game.enemies.find((e) => e.boss); return b ? { x: b.x, y: b.y, hp: b.hp, max: b.maxhp } : null; },
       teleport(x, y) { Game.px = x; Game.py = y; },
       cam() { return { x: Game.cam.x, y: Game.cam.y }; },
+      toScreen(x, y) { return [(x - Game.cam.x) * ZOOM + W / 2, (y - Game.cam.y) * ZOOM + H / 2]; },
+      enemiesInfo() { return Game.enemies.map((e) => ({ type: e.type, x: e.x, y: e.y, boss: !!e.boss, elite: !!e.elite, dead: !!e.dead })); },
       tiles() { return World.ground.width; },
       setStage(i) { Game.enterStage(i); },
       setTime(t) { G.time = t; },
