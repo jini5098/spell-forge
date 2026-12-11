@@ -618,7 +618,7 @@ button:active{transform:scale(.97)}
       <span class="t-feat"><i>◈</i>코어 10 · 속성 8 · 룬 12</span>
       <span class="t-feat"><i>◈</i>한 슬롯에 부품 6칸 융합</span>
       <span class="t-feat"><i>◈</i>구역 4곳 · 보스 3종 · 엔드리스</span>
-      <span class="t-feat"><i>◈</i>조합 도감 25 · 보스 예고선</span>
+      <span class="t-feat"><i>◈</i>도감 25 · 별빛 제단 · 전장 기믹</span>
     </div>
     <div class="t-hints" id="hints">
       <span><b>WASD</b> 이동</span><span><b>SPACE</b> 대시</span><span><b>1~4</b> 공격 선택</span><span><b>TAB</b> 조합</span><span><b>K</b> 도감</span>
@@ -1974,6 +1974,9 @@ const UI = {
     this.codexBadge();
     try { G.best = parseFloat(localStorage.getItem('sf_best') || '0') || 0; } catch (e) {}
     this.renderBest();
+    if ((matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window) && $('hints')) {
+      $('hints').innerHTML = '<span><b>드래그</b> 이동</span><span><b>대시</b> 완벽 회피</span><span><b>슬롯 탭</b> 무기 전환</span><span><b>별빛 제단</b> 버프</span>';
+    }
     if (('ontouchstart' in window) || navigator.maxTouchPoints > 0) {
       $('hints').innerHTML = '<span><b>드래그</b> 이동</span><span><b>슬롯 탭</b> 공격 선택</span><span><b>조합</b> 버튼</span><span><b>❖</b> 도감</span>';
     }
