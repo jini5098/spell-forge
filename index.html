@@ -2058,7 +2058,7 @@ const UI = {
     if (G.state !== 'play') return;
     G.state = 'pause';
     $('pausesub').textContent = fmtTime(G.time) + ' · 구역 ' + STAGES[G.stage].num;
-    $('pausestats').innerHTML = '처치 <b>' + G.kills + '</b> · 레벨 <b>' + G.level + '</b> · DPS <b>' + Math.round(teamDps()) + '</b>';
+    const _act = G.equipped.find((sk) => sk.idx === G.activeSlot) || G.equipped[0]; const _syn = Object.keys((Codex && Codex.data && Codex.data.recipes) || {}).length; $('pausestats').innerHTML = '처치 <b>' + G.kills + '</b> · 레벨 <b>' + G.level + '</b> · DPS <b>' + Math.round(teamDps()) + '</b><br><span style="color:#a5b4fc">활성: ' + (_act ? _act.name : '없음') + '</span> · 시너지 <b>' + _syn + '/25</b>';
     this.show('pause');
   },
   resume() { this.hide('pause'); G.state = 'play'; },
@@ -3493,6 +3493,13 @@ const Game = {
         if (un) this.drops.push({ x: e.x + rnd(50, -50), y: e.y + rnd(50, -50), type: 'part', part: un, t: 0, ph: rnd(TAU), vy: -110 });
       }
       for (let i = 0; i < 3; i++) this.drops.push({ x: e.x + rnd(60, -60), y: e.y + rnd(50, -50), type: 'life', t: 0, ph: rnd(TAU), vy: -100 });
+      G.hp = Math.min(G.maxhp, G.hp + Math.round(G.maxhp * 0.15));
+      if (!this.altars) this.altars = [];
+      if (this.altars.length < 3) {
+        const kinds = ['frenzy', 'magnet', 'nova'];
+        this.altars.push({ x: clamp(e.x, 120, MAP - 120), y: clamp(e.y, 120, MAP - 120), kind: kinds[Math.floor(rnd(kinds.length))], r: 26, ph: rnd(TAU) });
+      }
+      UI.toast('🏆 보스 격파! 별빛 제단 소환 · 체력 +15%', 'gold');
       this.effects.push({ type: 'boom', x: e.x, y: e.y, r: 230, t: 0, dur: 0.9, color: e.color });
       this.effects.push({ type: 'ring', x: e.x, y: e.y, r: 20, max: 520, t: 0, dur: 1.0, color: '#ffffff', hits: new Set(), noDmg: true });
       UI.toast('보스 처치!', 'gold');
