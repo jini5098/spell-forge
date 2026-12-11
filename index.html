@@ -555,6 +555,9 @@ button:active{transform:scale(.97)}
 .mvp .mn{font-size:13px;font-weight:900;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mvp .ms{margin-left:auto;font-size:10px;color:#ffe0a0;font-weight:900;white-space:nowrap}
 #gochart{display:block;width:100%;height:74px;border-radius:9px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);margin-bottom:8px}
+.go-badges{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.go-b{flex:1 1 30%;min-width:92px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);text-align:center;font-size:11px;color:#cbd5e1}
+.go-b b{display:block;font-size:14px;color:#ffd479;font-weight:800;margin-top:1px}
 .bestline{text-align:center;font-size:10.5px;color:var(--gold);letter-spacing:.05em;margin-bottom:2px}
 @media (max-width:380px){.stats-grid{grid-template-columns:repeat(2,1fr)}}
 </style>
@@ -719,6 +722,7 @@ button:active{transform:scale(.97)}
         <div class="stat"><div class="k">콤보</div><div class="v"><span id="go-combo">0</span></div></div>
       </div>
       <div class="mvp" id="go-mvp"><span class="mk">MVP</span><span class="mn">—</span><span class="ms"></span></div>
+      <div class="go-badges" id="go-badges"></div>
       <canvas id="gochart" width="760" height="128"></canvas>
       <div class="bestline" id="go-best"></div>
     </div>
@@ -1380,7 +1384,7 @@ function buildWorld() {
   /* ---- layout ---- */
   const cx = WORLD_CENTER, cy = WORLD_CENTER;
   World.pillars.length = 0; World.torches.length = 0; World.circles.length = 0;
-  World.shrines.length = 0; World.props.length = 0; Game.altars = []; Game.altarTimer = 18;
+  World.shrines.length = 0; World.props.length = 0; Game.altars = []; Game.altarTimer = 18; Game.gimmicks = []; Game.gimmickT = 10; G.altarUses = 0;
   World.cracks.length = 0; World.crystals.length = 0; World.glyphs.length = 0;
 
   for (let i = 0; i < 10; i++) {
@@ -2771,6 +2775,11 @@ const UI = {
     }
     const share = totalDmg > 0 ? Math.round(mvpDmg / totalDmg * 100) : 0;
     $('go-mvp').innerHTML = `<span class="mk">MVP</span><span class="mn">${mvpName}</span><span class="ms">${totalDmg > 0 ? share + '% · ' + this.shortNum(mvpDmg) : '기록 없음'}</span>`;
+    const synCount = Object.keys((Codex && Codex.data && Codex.data.recipes) || {}).length;
+    if ($('go-badges')) $('go-badges').innerHTML =
+      `<div class="go-b">완벽 회피<b>${G.perfect || 0}회</b></div>` +
+      `<div class="go-b">발견 시너지<b>${synCount}/25</b></div>` +
+      `<div class="go-b">별빛 제단<b>${G.altarUses || 0}회</b></div>`;
     this.drawChart();
     const best = G.time > G.best;
     if (best) {
@@ -3165,13 +3174,14 @@ const Game = {
       if (this.altars.length < 2) {
         const a = rnd(TAU), dist = rnd(440, 290);
         const kinds = ['frenzy', 'magnet', 'nova'];
-        this.altars.push({ x: clamp(this.px + Math.cos(a) * dist, 120, World.W - 120), y: clamp(this.py + Math.sin(a) * dist, 120, World.H - 120), kind: kinds[Math.floor(rnd(kinds.length))], r: 26, ph: rnd(TAU) });
+        this.altars.push({ x: clamp(this.px + Math.cos(a) * dist, 120, MAP - 120), y: clamp(this.py + Math.sin(a) * dist, 120, MAP - 120), kind: kinds[Math.floor(rnd(kinds.length))], r: 26, ph: rnd(TAU) });
       }
     }
     for (let i = this.altars.length - 1; i >= 0; i--) {
       const al = this.altars[i];
       if (Math.hypot(this.px - al.x, this.py - al.y) < al.r + 24) {
         this.altars.splice(i, 1);
+        G.altarUses = (G.altarUses || 0) + 1;
         if (al.kind === 'frenzy') {
           G.buff.haste = Math.max(G.buff.haste, 10);
           G.buff.power = Math.max(G.buff.power, 10);
@@ -3201,6 +3211,64 @@ const Game = {
       }
     }
 
+    /* stage dynamic gimmicks (Stage 1: Magma Geyser, Stage 2: Frost Storm, Stage 3: Void Singularity) */
+    if (!this.gimmicks) this.gimmicks = [];
+    if (this.stage > 0) {
+      this.gimmickT = (this.gimmickT ?? 10) - dt;
+      if (this.gimmickT <= 0) {
+        this.gimmickT = this.stage === 1 ? 12 : this.stage === 2 ? 15 : 14;
+        if (this.gimmicks.length < 3) {
+          const ga = rnd(TAU), gd = rnd(240, 90);
+          const gx = clamp(this.px + Math.cos(ga) * gd, 110, MAP - 110);
+          const gy = clamp(this.py + Math.sin(ga) * gd, 110, MAP - 110);
+          const kind = this.stage === 1 ? 'geyser' : this.stage === 2 ? 'frost' : 'void';
+          this.gimmicks.push({ kind, x: gx, y: gy, t: 0, dur: kind === 'geyser' ? 1.35 : kind === 'frost' ? 5.0 : 3.6, r: kind === 'geyser' ? 92 : kind === 'frost' ? 135 : 145, done: false });
+        }
+      }
+    }
+    for (let i = this.gimmicks.length - 1; i >= 0; i--) {
+      const gm = this.gimmicks[i];
+      gm.t += dt;
+      if (gm.kind === 'geyser') {
+        if (!gm.done && gm.t >= gm.dur) {
+          gm.done = true;
+          this.shakeAdd(7);
+          this.effects.push({ type: 'ring', x: gm.x, y: gm.y, t: 0, dur: 0.45, color: '#ff7b3d', r: gm.r });
+          for (const e of this.enemies) {
+            if (!e.dead && Math.hypot(e.x - gm.x, e.y - gm.y) <= gm.r + e.r) this.damageEnemy(e, 180, '#ff8a3d', false);
+          }
+          if (Math.hypot(this.px - gm.x, this.py - gm.y) <= gm.r && this.invuln <= 0) this.hurtPlayer(12);
+          this.gimmicks.splice(i, 1);
+        }
+      } else if (gm.kind === 'frost') {
+        for (const e of this.enemies) {
+          if (!e.dead && Math.hypot(e.x - gm.x, e.y - gm.y) <= gm.r) {
+            e.chill = Math.max(e.chill || 0, 0.45);
+            if (Math.random() < dt * 2.2) this.damageEnemy(e, 14, '#9fe8ff', false);
+          }
+        }
+        if (Math.hypot(this.px - gm.x, this.py - gm.y) <= gm.r) G.buff.haste = Math.max(G.buff.haste, 0.25);
+        if (gm.t >= gm.dur) this.gimmicks.splice(i, 1);
+      } else if (gm.kind === 'void') {
+        for (const e of this.enemies) {
+          if (!e.dead && !e.boss) {
+            const dx = gm.x - e.x, dy = gm.y - e.y, d = Math.hypot(dx, dy);
+            if (d > 14 && d < gm.r * 1.45) {
+              const pull = (1 - d / (gm.r * 1.45)) * 155 * dt;
+              e.x += (dx / d) * pull; e.y += (dy / d) * pull;
+            }
+          }
+        }
+        if (gm.t >= gm.dur) {
+          this.shakeAdd(8);
+          this.effects.push({ type: 'ring', x: gm.x, y: gm.y, t: 0, dur: 0.45, color: '#b78cff', r: gm.r });
+          for (const e of this.enemies) {
+            if (!e.dead && Math.hypot(e.x - gm.x, e.y - gm.y) <= gm.r) this.damageEnemy(e, 220, '#c9a6ff', false);
+          }
+          this.gimmicks.splice(i, 1);
+        }
+      }
+    }
     for (const s of World.shrines) {
       s.cd = Math.max(0, s.cd - dt);
       if (s.cd <= 0 && Math.hypot(this.px - s.x, this.py - s.y) < s.r + 26 && G.hp < G.maxhp * 0.96) {
@@ -4637,6 +4705,35 @@ function drawCircles() {
     if (act) {
       ctx.strokeStyle = hexA(c.color, .3 + pulse * .3); ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, c.r * (1.05 + pulse * 0.12), 0, TAU); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function drawGimmicks() {
+  if (!Game.gimmicks) return;
+  for (const gm of Game.gimmicks) {
+    if (!inView(gm.x, gm.y, gm.r + 40)) continue;
+    const prog = clamp(gm.t / gm.dur, 0, 1);
+    ctx.save();
+    ctx.translate(gm.x, gm.y);
+    if (gm.kind === 'geyser') {
+      ctx.fillStyle = 'rgba(255,100,40,.14)';
+      ctx.beginPath(); ctx.arc(0, 0, gm.r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,138,61,.75)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, gm.r, 0, TAU); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,140,60,.28)';
+      ctx.beginPath(); ctx.arc(0, 0, gm.r * prog, 0, TAU); ctx.fill();
+    } else if (gm.kind === 'frost') {
+      ctx.fillStyle = 'rgba(130,225,255,.12)';
+      ctx.beginPath(); ctx.arc(0, 0, gm.r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(159,232,255,.65)'; ctx.lineWidth = 2; ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.arc(0, 0, gm.r, T * 1.4, T * 1.4 + TAU); ctx.stroke();
+      ctx.setLineDash([]);
+    } else {
+      ctx.fillStyle = 'rgba(160,107,255,.16)';
+      ctx.beginPath(); ctx.arc(0, 0, gm.r * (1 - prog * 0.35), 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(199,166,255,.8)'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, 0, gm.r * (1 - prog * 0.35), 0, TAU); ctx.stroke();
     }
     ctx.restore();
   }
@@ -6386,7 +6483,7 @@ function draw() {
   drawTorchGlow();
   drawCircles();
   drawShrines();
-  drawAltars();
+  drawGimmicks(); drawAltars();
   drawEffectsUnder();
   drawProps();
   drawGems();
@@ -6561,7 +6658,12 @@ function boot() {
       pressDash() { Input.dashReq = true; },
       audio() { return { ctx: Snd.ac ? Snd.ac.state : 'none', muted: Snd.muted, time: Snd.ac ? +Snd.ac.currentTime.toFixed(2) : 0, voices: Snd.voices }; },
       toggleMute() { UI.toggleSound(); return Snd.muted; },
-      badge() { const d = $('codexDot'); return d ? { hidden: d.classList.contains('hide'), n: d.textContent } : null; }
+      badge() { const d = $('codexDot'); return d ? { hidden: d.classList.contains('hide'), n: d.textContent } : null; },
+      spawnAltar(kind) { const al = { x: Game.px, y: Game.py, kind: kind || 'frenzy', r: 26, ph: 0 }; Game.altars.push(al); return al; },
+      altarState() { return { uses: G.altarUses || 0, altars: (Game.altars || []).length, haste: +G.buff.haste.toFixed(2) }; },
+      setStage(st) { Game.stage = st; G.time = Math.max(G.time, STAGES[st].at + 1); return Game.stage; },
+      spawnGimmick(kind) { const gm = { kind: kind || 'geyser', x: Game.px + 120, y: Game.py, t: 0, dur: 1.35, r: 92, done: false }; Game.gimmicks.push(gm); return Game.gimmicks.length; },
+      gimmicksCount() { return (Game.gimmicks || []).length; }
     };
   }
 }
