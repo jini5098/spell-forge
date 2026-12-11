@@ -18,12 +18,19 @@
   --font:'Pretendard','Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',system-ui,-apple-system,sans-serif;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+html,body{margin:0;padding:0;width:100%;height:100%;height:100dvh;overflow:hidden;background:var(--bg);color:var(--txt);
   font-family:var(--font);overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;
   -webkit-font-smoothing:antialiased}
-#game{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;touch-action:none}
+#game{position:fixed;inset:0;width:100%;height:100%;height:100dvh;display:block;z-index:1;touch-action:none}
 .hidden{display:none !important}
-button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;padding:0}
+button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;padding:0;
+  transition:transform .18s cubic-bezier(.2,.9,.3,1),background-color .22s,border-color .22s,box-shadow .24s,color .2s,opacity .22s}
+button:active{transform:scale(.97)}
+.screen{animation:screenFade .24s ease-out both}
+@keyframes screenFade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important;scroll-behavior:auto !important}
+}
 
 /* ================= screens ================= */
 .screen{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -56,7 +63,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .start{margin-top:14px;position:relative;width:min(330px,100%);padding:16px 20px;border-radius:15px;font-weight:900;font-size:18px;letter-spacing:.05em;
   color:#20160a;background:linear-gradient(180deg,#ffeec2,#f4cf82 46%,#d9a63f 100%);
   box-shadow:0 0 0 1px rgba(255,240,200,.55),0 12px 30px rgba(240,180,60,.3),inset 0 -3px 0 rgba(120,76,10,.35),inset 0 2px 0 rgba(255,255,255,.7);
-  overflow:hidden;transition:transform .12s}
+  overflow:hidden;transition:transform .2s cubic-bezier(.2,.9,.3,1),box-shadow .24s}
 .start:active{transform:scale(.975)}
 .start::after{content:'';position:absolute;top:0;left:-60%;width:40%;height:100%;transform:skewX(-22deg);
   background:linear-gradient(90deg,transparent,rgba(255,255,255,.7),transparent);animation:shine 3s 1.2s infinite}
@@ -130,7 +137,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .dock{position:absolute;left:calc(11px + var(--safe-l));bottom:calc(11px + var(--safe-b));display:flex;gap:7px;pointer-events:auto}
 .slotmini{position:relative;width:58px;height:58px;border-radius:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;
   border:1px solid rgba(255,255,255,.16);background:linear-gradient(165deg,rgba(34,28,58,.92),rgba(10,8,20,.95));
-  box-shadow:0 5px 16px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.1);overflow:hidden;transition:transform .1s;
+  box-shadow:0 5px 16px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.1);overflow:hidden;transition:transform .2s,opacity .22s;
   border-color:var(--sc,rgba(255,255,255,.16))}
 .slotmini:active{transform:scale(.94)}
 .slotmini.active{border-color:#ffffff;
@@ -250,7 +257,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .card{position:relative;border-radius:16px;padding:15px 14px 14px;text-align:left;overflow:hidden;color:var(--txt);
   background:linear-gradient(168deg,rgba(40,33,70,.96),rgba(13,11,26,.98));
   border:1px solid rgba(255,255,255,.13);box-shadow:0 14px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.09);
-  transition:transform .14s,box-shadow .2s,border-color .2s;min-height:206px;display:flex;flex-direction:column}
+  transition:transform .2s,box-shadow .24s,border-color .22s;min-height:206px;display:flex;flex-direction:column}
 .card.pickable:hover{transform:translateY(-3px);border-color:var(--c1);box-shadow:0 20px 38px rgba(0,0,0,.6),0 0 30px var(--glow)}
 .card.pickable:active{transform:scale(.985)}
 .card .art{position:absolute;right:-26px;top:-30px;width:132px;height:132px;border-radius:50%;opacity:.5;
@@ -323,7 +330,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .libscroll::-webkit-scrollbar{display:none}
 .part{position:relative;flex:0 0 auto;width:142px;scroll-snap-align:start;border-radius:11px;padding:8px 9px 7px;text-align:left;
   border:1px solid rgba(255,255,255,.11);background:linear-gradient(160deg,rgba(36,30,64,.9),rgba(11,9,24,.96));
-  transition:transform .1s,box-shadow .15s,border-color .15s;display:flex;flex-direction:column;gap:2px;min-height:66px}
+  transition:transform .18s,box-shadow .22s,border-color .2s;display:flex;flex-direction:column;gap:2px;min-height:66px}
 .part:active{transform:scale(.97)}
 .part.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 16px color-mix(in srgb,var(--c) 40%,transparent)}
 .part .prow{display:flex;align-items:center;gap:5px}
@@ -356,6 +363,167 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   .panel-body{padding:9px 10px}
 }
 @media (max-width:420px){.pvstats{grid-template-columns:repeat(2,1fr)}}
+
+/* ---- mobile craft: one screen, horizontal lanes ---- */
+.craft-m{display:none}
+@media (max-width:700px){
+  .craft-body{display:none}
+  #craft .panel{width:100%}
+  #craft .panel-body{overflow:hidden;padding:8px 10px 8px}
+  #craft .panel-foot{display:none}
+  #craft .panel-head{padding:10px 12px 9px}
+  #craft .panel-head h2{font-size:14px}
+  #craft .panel-head .x{width:44px;height:44px;font-size:16px}
+  .craft-m{display:flex;flex-direction:column;gap:7px;min-height:0}
+  .cm-slots{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+  .cm-slot{min-height:48px;border-radius:11px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:3px 2px;
+    transition:border-color .2s,background .2s,box-shadow .22s,transform .12s}
+  .cm-slot:active{transform:scale(.95)}
+  .cm-slot .n{font-size:9px;font-weight:900;color:#a79dc4;letter-spacing:.08em;line-height:1}
+  .cm-slot .t{font-size:12px;font-weight:800;color:#e2daf7;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.2}
+  .cm-slot .d{font-size:10px;color:#a79dc4;line-height:1.1}
+  .cm-slot.sel{border-color:rgba(242,205,133,.8);background:rgba(242,205,133,.1);box-shadow:0 0 0 1px rgba(242,205,133,.32)}
+  .cm-slot.lock{opacity:.45;border-style:dashed}
+  .cm-preview{border-radius:12px;border:1px solid rgba(127,230,255,.22);
+    background:linear-gradient(120deg,rgba(22,48,74,.55),rgba(36,24,66,.65));padding:7px 10px;
+    display:flex;flex-direction:column;gap:3px;min-height:82px;justify-content:center}
+  .cm-pvhead{display:flex;align-items:center;gap:6px}
+  .cm-pvname{font-size:16px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+  .cm-pvdps{margin-left:auto;font-size:13px;font-weight:900;color:#9fe8ff;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .cm-pvdps small{font-size:9px;color:#8fb6cf;font-weight:700;margin-left:2px}
+  .cm-meta{font-size:10px;color:#a9c6de;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cm-meta b{color:#ffe6a8;font-weight:900}
+  .cm-tags{display:flex;gap:4px;flex-wrap:nowrap;overflow:hidden;min-height:20px;align-items:center}
+  .cm-tag{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.2);white-space:nowrap;line-height:1.25}
+  .cm-rows{display:flex;flex-direction:column;gap:5px;min-height:0;position:relative;padding-left:16px}
+  .cm-rows::before{content:'';position:absolute;left:2px;top:14px;bottom:14px;width:2px;border-radius:2px;
+    background:linear-gradient(180deg,rgba(242,205,133,.55),rgba(127,230,255,.45),rgba(178,140,255,.55))}
+  .cm-row{display:flex;align-items:center;gap:7px;min-height:0;position:relative}
+  .cm-row::before{content:'';position:absolute;left:-14px;top:50%;width:8px;height:8px;margin-top:-4px;border-radius:50%;
+    background:#0b0918;border:1.5px solid rgba(255,255,255,.55)}
+  .cm-row.r-core::before{border-color:rgba(242,205,133,.85)}
+  .cm-row.r-elem::before{border-color:rgba(127,230,255,.85)}
+  .cm-row.r-rune::before{border-color:rgba(178,140,255,.85)}
+  .cm-label{width:46px;flex:none;display:flex;flex-direction:column;gap:0;line-height:1.15}
+  .cm-label b{font-size:12px;font-weight:900;color:#ffe6a8}
+  .cm-label span{font-size:9.5px;color:#b3a9cf;font-weight:700}
+  .cm-scroll{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 4px;scrollbar-width:none;
+    flex:1;min-width:0;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;touch-action:pan-x}
+  .cm-scroll::-webkit-scrollbar{display:none}
+  .cm-card{flex:0 0 auto;width:76px;min-height:66px;scroll-snap-align:start;border-radius:11px;
+    border:1px solid rgba(255,255,255,.1);background:linear-gradient(160deg,rgba(36,30,64,.9),rgba(11,9,24,.96));
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 3px;
+    transition:transform .12s,border-color .2s,box-shadow .22s,background .2s}
+  .cm-card:active{transform:scale(.95)}
+  .cm-card .g{font-size:18px;line-height:1;color:var(--c,#fff);filter:drop-shadow(0 0 6px currentColor)}
+  .cm-card .n{font-size:11px;font-weight:800;color:#f2ecff;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cm-card .d{font-size:10px;font-weight:900;color:#8dffb8;letter-spacing:.01em}
+  .cm-card.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 14px rgba(255,255,255,.12);background:rgba(255,255,255,.07)}
+  .cm-card.on .d{color:#ffe6a8}
+  .cm-empty{flex:0 0 auto;min-width:170px;min-height:66px;display:flex;align-items:center;justify-content:center;
+    font-size:10.5px;color:#8f86ab;border:1px dashed rgba(255,255,255,.14);border-radius:11px;padding:0 10px;text-align:center}
+  .cm-actions{display:flex;gap:6px;margin-top:1px}
+  .cm-actions .btn{flex:1;min-height:46px;padding:0 6px;font-size:13.5px}
+}
+
+/* ---- mobile HUD & reach ---- */
+@media (max-width:700px){
+  :root{--dim:#b6adcf}
+  .tbtn{width:44px;height:44px;font-size:14px;border-radius:12px}
+  .hud-top{gap:4px}
+  .timer{font-size:20px}
+  .killchip{font-size:12px;padding:5px 9px}
+  .hptext{font-size:11px}
+  .stagechip{font-size:11.5px;padding:4px 9px 4px 4px;max-width:34vw}
+  .slotmini .nm{font-size:11px;max-width:56px}
+  .slotmini .sl{font-size:8.5px}
+  .slotmini .locklv{font-size:9px}
+  .combar{font-size:14px}
+  .panel-head .x{width:44px;height:44px;font-size:17px;border-radius:12px}
+  .panel-head .sub{font-size:11px}
+  .panel-head h2{font-size:16px}
+  .cdx-open{min-height:44px;font-size:12px;padding:10px 16px}
+  .cdx-open em{font-size:11px}
+  .btn{font-size:14px;min-height:46px}
+  .pause-note{font-size:11px}
+  .part{width:150px;min-height:70px}
+  .part .pd{font-size:9.8px}
+  .part .pdelta{font-size:10px}
+  .chip{font-size:9.5px}
+  .guide span{font-size:9.5px}
+  .syn{font-size:11px}
+  .cdx .cd{font-size:12px;line-height:1.45}
+  .cdx .ch{font-size:11.5px}
+  .cdx .cn{font-size:12px}
+  .cdxsec{font-size:11px}
+  .cdxstat{font-size:11px}
+  .cdxpart{font-size:11px}
+  .card .dc{font-size:11.5px}
+  .stat .k{font-size:10px}
+  .start-hint{left:calc(12px + var(--safe-l));transform:none;bottom:calc(84px + var(--safe-b));
+    max-width:calc(100vw - 156px);white-space:normal;font-size:11.5px;line-height:1.45;border-radius:14px;text-align:left}
+  #btnCodexHud{bottom:calc(190px + var(--safe-b))}
+  #btnCraft{bottom:calc(118px + var(--safe-b))}
+  #btnDash{bottom:calc(18px + var(--safe-b));width:92px;height:92px}
+  .dock{bottom:calc(12px + var(--safe-b));gap:6px}
+}
+@media (max-width:430px){
+  .stagechip{position:absolute;left:calc(10px + var(--safe-l));top:calc(56px + var(--safe-t));max-width:58vw}
+  .vitals{max-width:calc(100vw - 210px)}
+  .slotmini{width:54px;height:54px}
+}
+/* touch devices of any width (landscape phones included) get thumb-sized controls */
+@media (pointer:coarse){
+  .tbtn{width:44px;height:44px;font-size:14px;border-radius:12px}
+  .panel-head .x{width:44px;height:44px;font-size:17px;border-radius:12px}
+  .cdx-open{min-height:44px;padding:10px 16px}
+  .btn{min-height:46px}
+  .slotmini{width:56px;height:56px}
+}
+@media (max-height:430px){
+  #btnCodexHud{bottom:calc(150px + var(--safe-b));width:48px;height:48px}
+  #btnCraft{bottom:calc(100px + var(--safe-b));width:56px;height:56px}
+  #btnDash{bottom:calc(12px + var(--safe-b));width:80px;height:80px}
+}
+
+/* codex */
+.cdx-open{margin-top:2px;font-size:11px;font-weight:800;color:#cfc6ec;border:1px solid rgba(255,255,255,.14);
+  background:rgba(255,255,255,.04);border-radius:10px;padding:7px 14px;display:inline-flex;gap:6px;align-items:center}
+.cdx-open em{font-style:normal;color:#ffd479;font-weight:900;font-size:10px}
+.cdx-open:active{transform:scale(.97)}
+.cdxbar{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.cdxbar .prog{flex:1;height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.cdxbar .prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7fe6ff,#b28cff);transition:width .4s}
+.cdxstat{font-size:9.5px;color:var(--dim);font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cdxscroll{overflow-y:auto;overscroll-behavior:contain;max-height:min(54vh,430px);padding-right:3px;display:flex;direction:ltr;flex-direction:column;gap:8px}
+.cdxsec{font-size:9px;letter-spacing:.18em;color:var(--gold);font-weight:900;margin-top:3px}
+.cdxsec span{color:#8d83ab;letter-spacing:0;margin-left:5px;font-weight:700}
+.cdxgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.cdx{border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.032);padding:7px 9px;text-align:left;
+  display:flex;flex-direction:column;gap:2px;min-height:54px;position:relative;overflow:hidden}
+.cdx .cn{font-size:11.5px;font-weight:900;color:#fff;display:flex;align-items:center;gap:4px;padding-right:16px}
+.cdx .cd{font-size:9.5px;line-height:1.4;color:#c6bde2}
+.cdx .ch{font-size:8.5px;color:#8f86ab;line-height:1.35}
+.cdx.locked{border-style:dashed;background:rgba(255,255,255,.015)}
+.cdx.locked .cn{color:#8b82a8}
+.cdx .cnt{position:absolute;right:7px;top:6px;font-size:8.5px;color:#ffd479;font-weight:900}
+.cdx.fresh{border-color:rgba(255,215,120,.5);box-shadow:inset 0 0 18px rgba(255,200,90,.09)}
+.cdxparts{display:flex;flex-wrap:wrap;gap:5px;padding-bottom:2px}
+.cdxpart{font-size:9.5px;padding:3px 7px;border-radius:8px;border:1px solid rgba(255,255,255,.09);color:#7d7398;background:rgba(255,255,255,.02)}
+.cdxpart.own{color:#e7ddff;border-color:rgba(178,140,255,.35);background:rgba(178,140,255,.1)}
+.cdxpart b{font-weight:900;margin-right:2px}
+#btnCodexHud{right:calc(28px + var(--safe-r));bottom:calc(184px + var(--safe-b));width:52px;height:52px;
+  background:radial-gradient(circle at 38% 26%,rgba(190,160,255,.34),rgba(38,26,74,.94) 62%,rgba(12,8,26,.97));color:#e6dbff}
+#btnCodexHud b{font-size:16px;line-height:1;filter:drop-shadow(0 0 9px rgba(178,140,255,.8))}
+#btnCodexHud em{font-size:8.5px;font-style:normal;letter-spacing:.1em;margin-top:3px;font-weight:900;opacity:.85}
+#btnCodexHud .dot{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#ff5470;color:#fff;
+  font-size:9.5px;font-style:normal;font-weight:900;display:flex;align-items:center;justify-content:center;
+  box-shadow:0 0 12px rgba(255,84,112,.8);border:1px solid rgba(255,255,255,.4)}
+#btnCodexHud .dot.hide{display:none}
+@media (max-width:400px){.cdxgrid{grid-template-columns:1fr}.stagechip{max-width:46vw}.timer{font-size:19px}
+  .cdx{min-height:46px;padding:6px 9px}.panel-foot .pause-note{display:none}.panel-foot .btn{white-space:nowrap;flex:none}}
+@media (max-height:420px){#btnCodexHud{bottom:calc(150px + var(--safe-b));width:46px;height:46px}}
 
 /* pause */
 .pause-list{display:flex;flex-direction:column;gap:8px}
@@ -412,6 +580,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   <div class="combar" id="combar">×0</div>
   <div class="dock" id="dock"></div>
   <button class="fab" id="btnCraft" aria-label="공격 조합"><b>✧</b><em>조합</em><i class="dot hide" id="partCount">0</i></button>
+  <button class="fab" id="btnCodexHud" aria-label="조합 도감"><b>▤</b><em>도감</em><i class="dot hide" id="codexDot">0</i></button>
   <button class="fab" id="btnDash" aria-label="대시"><b>»</b><em>대시</em><span class="cd" id="dashcd"></span></button>
   <div id="joy"><div class="ring"></div><div class="knob"></div></div>
   <div id="hint" class="start-hint"></div>
@@ -432,13 +601,15 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
       <span>=</span><span class="rs">빙결 분열 검기·낙뢰</span>
     </div>
     <button class="start" id="btnStart">모험 시작<small>TAP TO FORGE</small></button>
+    <button class="cdx-open" id="btnCodex">▤ 조합 도감 <em id="codexTitleProg">0/0</em></button>
     <div class="t-feats">
       <span class="t-feat"><i>◈</i>코어 10 · 속성 8 · 룬 12</span>
       <span class="t-feat"><i>◈</i>한 슬롯에 부품 6칸 융합</span>
-      <span class="t-feat"><i>◈</i>구역 4곳 · 보스 3종</span>
+      <span class="t-feat"><i>◈</i>구역 4곳 · 보스 3종 · 엔드리스</span>
+      <span class="t-feat"><i>◈</i>조합 도감 25 · 보스 예고선</span>
     </div>
     <div class="t-hints" id="hints">
-      <span><b>WASD</b> 이동</span><span><b>SPACE</b> 대시</span><span><b>1~4</b> 공격 선택</span><span><b>TAB</b> 조합</span>
+      <span><b>WASD</b> 이동</span><span><b>SPACE</b> 대시</span><span><b>1~4</b> 공격 선택</span><span><b>TAB</b> 조합</span><span><b>K</b> 도감</span>
     </div>
   </div>
 </div>
@@ -473,11 +644,39 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
           <div class="syn" id="synergy"></div>
         </div>
       </div>
+      <div class="craft-m">
+        <div class="cm-slots" id="cmSlots"></div>
+        <div class="cm-preview" id="cmPreview"></div>
+        <div class="cm-rows" id="cmRows"></div>
+        <div class="cm-actions">
+          <button class="btn ghost" id="cmClear">비우기</button>
+          <button class="btn ghost" id="cmRecommend">추천</button>
+          <button class="btn gold" id="cmDone">완료</button>
+        </div>
+      </div>
     </div>
     <div class="panel-foot">
       <button class="btn ghost" id="craftClear">비우기</button>
       <button class="btn ghost" id="craftRecommend">추천 장착</button>
       <button class="btn gold" id="craftDone" style="margin-left:auto">완료</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CODEX ============ -->
+<div id="codex" class="screen modal hidden">
+  <div class="panel" style="width:min(580px,100%)">
+    <div class="panel-head">
+      <h2>조합 도감</h2><span class="sub" id="cdxsub">발동한 레시피가 자동으로 등재됩니다</span>
+      <button class="x" id="codexClose" aria-label="닫기">✕</button>
+    </div>
+    <div class="panel-body">
+      <div class="cdxbar"><span class="cdxstat" id="cdxprog">레시피 0/0</span><div class="prog"><i id="cdxfill"></i></div><span class="cdxstat" id="cdxparts">부품 0/30</span></div>
+      <div class="cdxscroll" id="cdxbody"></div>
+    </div>
+    <div class="panel-foot">
+      <span class="pause-note" style="margin:0;text-align:left">미발견 레시피는 재료 힌트만 보입니다 · 이 기기에 저장</span>
+      <button class="btn gold" id="codexDone" style="margin-left:auto">닫기</button>
     </div>
   </div>
 </div>
@@ -490,6 +689,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
       <div class="pause-list">
         <button class="btn gold" id="btnResume">계속하기</button>
         <button class="btn" id="btnPauseCraft">공격 조합 열기</button>
+        <button class="btn" id="btnPauseCodex">조합 도감 보기</button>
         <button class="btn ghost" id="btnQuit">포기하고 처음으로</button>
         <div class="pause-note" id="pausestats"></div>
       </div>
@@ -713,7 +913,25 @@ const Snd = {
   dash() { if (!this.ok('dash', 90)) return; this.noise(0.2, 0.08, 2200, 0.6, 0, 'highpass'); this.tone(300, 0.14, 'sine', 0.035, 900); },
   boom() { if (!this.ok('boom', 70)) return; this.noise(0.34, 0.15, 220, 0.6, 0, 'lowpass'); this.tone(90, 0.3, 'sine', 0.09, 40); },
   freeze() { if (!this.ok('freeze', 90)) return; this.tone(1500, 0.22, 'sine', 0.045, 2400); this.noise(0.2, 0.05, 4200, 1.2); },
-  coin() { if (!this.ok('coin', 60)) return; this.tone(880, 0.09, 'square', 0.045, 1320); }
+  coin() { if (!this.ok('coin', 60)) return; this.tone(880, 0.09, 'square', 0.045, 1320); },
+  codex() {
+    if (!this.ac || this.muted) return;
+    [659, 880, 1175, 1568].forEach((f, i) => this.tone(f, 0.34, 'sine', 0.075, null, i * 0.055));
+    this.noise(0.4, 0.035, 4200, 0.7, 0.04);
+  },
+  warn() { if (!this.ok('warn', 230)) return; this.tone(196, 0.16, 'square', 0.055, 150); this.tone(148, 0.22, 'sine', 0.05, 112, 0.1); },
+  fan() { if (!this.ok('fan', 140)) return; this.noise(0.28, 0.07, 1400, 0.7); this.tone(430, 0.24, 'sawtooth', 0.032, 170); },
+  perfect() {
+    if (!this.ok('perfect', 160)) return;
+    [1046, 1318, 1568, 2093].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.055, null, i * 0.04));
+    this.noise(0.3, 0.045, 5200, 0.9);
+  },
+  endless() {
+    if (!this.ac || this.muted) return;
+    this.tone(49, 1.7, 'sine', 0.13, 38);
+    this.tone(147, 0.9, 'triangle', 0.05, 220, 0.1);
+    this.noise(1.2, 0.055, 260, 0.7);
+  }
 };
 
 /* ---------------- input ---------------- */
@@ -731,6 +949,7 @@ const Input = {
       if (k === ' ') this.dashReq = true;
       if (k === 'Tab' || k.toLowerCase() === 'c') { UI.toggleCraft(); }
       if (k.toLowerCase() === 'm') UI.toggleSound();
+      if (k.toLowerCase() === 'k') UI.toggleCodex();
       if (k === 'Escape') UI.escape();
       if (k === 'Enter' && G.state === 'title') Game.start();
       if (k === '1' || k === '2' || k === '3' || k === '4') {
@@ -1315,6 +1534,142 @@ const SLOT_LV = [1, 2, 5, 8];
 const PART_SETS = { core: CORES, elem: ELEMENTS, rune: RUNES };
 const MAX_PARTS = 6, MAX_CORES = 3, MAX_ELEMS = 3, MAX_RUNES = 3;
 
+/* ---------------- codex data ----------------
+   A recipe is satisfied by one slot that contains every required part.
+   Unfound recipes show only their ingredient hint. */
+const CODEX_RECIPES = [
+  { id: 'blade_fire', name: '불꽃 검', tier: 1, req: { cores: ['blade'], elems: ['fire'] }, desc: '검기가 타오르며 화상을 남긴다', color: '#ff8a3d' },
+  { id: 'blade_frost', name: '서릿검', tier: 1, req: { cores: ['blade'], elems: ['frost'] }, desc: '베는 순간 얼어붙어 발이 묶인다', color: '#7fdcff' },
+  { id: 'spin_blood', name: '선혈 회전', tier: 1, req: { cores: ['spin'], elems: ['blood'] }, desc: '회전 날이 피를 뿌려 출혈을 남긴다', color: '#ff5a7a' },
+  { id: 'bolt_shock', name: '폭풍 낙뢰', tier: 1, req: { cores: ['bolt'], elems: ['shock'] }, desc: '떨어진 번개가 옆 적에게 연쇄한다', color: '#ffe066' },
+  { id: 'orbit_gravity', name: '중력 위성', tier: 1, req: { cores: ['orbit'], elems: ['gravity'] }, desc: '위성이 지나가며 적을 끌어당긴다', color: '#8fa8ff' },
+  { id: 'aura_holy', name: '성광 오라', tier: 1, req: { cores: ['aura'], elems: ['holy'] }, desc: '퍼지는 파동이 체력을 정화한다', color: '#ffe9b0' },
+  { id: 'meteor_void', name: '공허 유성', tier: 1, req: { cores: ['meteor'], elems: ['void'] }, desc: '유성이 떨어진 자리에 공허가 남는다', color: '#c08cff' },
+  { id: 'vortex_poison', name: '맹독 회오리', tier: 1, req: { cores: ['vortex'], elems: ['poison'] }, desc: '회오리가 독을 묻혀 퍼뜨린다', color: '#8ff07a' },
+  { id: 'laser_void', name: '심연 광선', tier: 1, req: { cores: ['laser'], elems: ['void'] }, desc: '광선이 꿰뚫으며 적을 끌어당긴다', color: '#8ef0ff' },
+  { id: 'chain_holy', name: '성광 연쇄', tier: 1, req: { cores: ['chainorb'], elems: ['holy'] }, desc: '연쇄하는 구체가 빛을 옮긴다', color: '#ffd28a' },
+  { id: 'fire_poison', name: '맹염', tier: 2, req: { elems: ['fire', 'poison'] }, desc: '화상과 중독이 한 몸에 겹친다', color: '#ffb04d' },
+  { id: 'frost_shock', name: '뇌빙', tier: 2, req: { elems: ['frost', 'shock'] }, desc: '얼린 적에게 감전이 연쇄한다', color: '#9fe8ff' },
+  { id: 'holy_blood', name: '구원', tier: 2, req: { elems: ['holy', 'blood'] }, desc: '피를 흘리며 오히려 체력을 되찾는다', color: '#ffb0c8' },
+  { id: 'void_gravity', name: '특이점', tier: 2, req: { elems: ['void', 'gravity'] }, desc: '두 힘이 한 점으로 모여 압축된다', color: '#a98cff' },
+  { id: 'fire_frost', name: '증기', tier: 2, req: { elems: ['fire', 'frost'] }, desc: '타오르고 식는 두 힘이 겹친다', color: '#c8e6ff' },
+  { id: 'poison_holy', name: '정화', tier: 2, req: { elems: ['poison', 'holy'] }, desc: '독을 태워 빛으로 바꾼다', color: '#c8f0a0' },
+  { id: 'multi_haste', name: '폭풍 연사', tier: 3, req: { runes: ['multi', 'haste'] }, desc: '발사 수와 속도가 함께 오른다', color: '#9fe6a0' },
+  { id: 'crit_overdrive', name: '일격', tier: 3, req: { runes: ['crit', 'overdrive'] }, desc: '한 방에 힘을 몰아넣는다', color: '#ffb0c8' },
+  { id: 'giant_blast', name: '대폭발', tier: 3, req: { runes: ['giant', 'blast'] }, desc: '커진 타격이 크게 터진다', color: '#ff9a6b' },
+  { id: 'homing_split', name: '추적 파편', tier: 3, req: { runes: ['homing', 'split'] }, desc: '파편이 적을 쫓아간다', color: '#a9f5ff' },
+  { id: 'bounce_echo', name: '회귀 도탄', tier: 3, req: { runes: ['bounce', 'echo'] }, desc: '튕긴 탄이 되돌아와 한 번 더', color: '#ffe9a8' },
+  { id: 'leech_shockwave', name: '흡혈 파동', tier: 3, req: { runes: ['leech', 'shockwave'] }, desc: '충격파가 생명을 빨아들인다', color: '#ff9db4' },
+  { id: 'twin_fuse', name: '쌍성 융합', tier: 4, req: { minCores: 2, minElems: 1, minRunes: 1 }, desc: '두 코어가 속성과 룬으로 하나가 된다', color: '#ffd479' },
+  { id: 'triple_nebula', name: '삼중 성운', tier: 4, req: { minCores: 3, minElems: 2, minRunes: 1 }, desc: '세 코어가 성운처럼 뭉친다', color: '#b28cff' },
+  { id: 'full_six', name: '여섯 부품의 완성', tier: 4, req: { minParts: 6 }, desc: '여섯 칸을 모두 채운 완전한 마법', color: '#7fe6ff' }
+];
+const CODEX_TIERS = [
+  [1, '코어 × 속성', '한 형태에 한 속성을 얹은 기본 조합'],
+  [2, '속성 × 속성', '두 속성이 한 마법에서 겹치는 조합'],
+  [3, '룬 × 룬', '두 변형이 겹쳐 판정이 달라지는 조합'],
+  [4, '완성 융합', '여러 코어를 한 슬롯에 밀어 넣은 조합']
+];
+function recipeHint(rec) {
+  const r = rec.req;
+  const parts = [];
+  if (r.cores) r.cores.forEach((k) => parts.push(CORES[k].name));
+  if (r.elems) r.elems.forEach((k) => parts.push(ELEMENTS[k].name));
+  if (r.runes) r.runes.forEach((k) => parts.push(RUNES[k].name));
+  if (r.minCores) parts.push('코어 ' + r.minCores + '개');
+  if (r.minElems) parts.push('속성 ' + r.minElems + '개');
+  if (r.minRunes) parts.push('룬 ' + r.minRunes + '개');
+  if (r.minParts) parts.push('부품 ' + r.minParts + '칸');
+  return parts.join(' + ');
+}
+function recipeMatches(rec, cores, elems, runes) {
+  const r = rec.req;
+  if (r.cores && !r.cores.every((k) => cores.includes(k))) return false;
+  if (r.elems && !r.elems.every((k) => elems.includes(k))) return false;
+  if (r.runes && !r.runes.every((k) => runes.includes(k))) return false;
+  if (r.minCores && cores.length < r.minCores) return false;
+  if (r.minElems && elems.length < r.minElems) return false;
+  if (r.minRunes && runes.length < r.minRunes) return false;
+  if (r.minParts && cores.length + elems.length + runes.length < r.minParts) return false;
+  return true;
+}
+
+/* ---------------- codex state (localStorage) ---------------- */
+const Codex = {
+  KEY: 'sf_codex_v1', data: { recipes: {}, parts: {} }, seen: new Set(), fresh: 0, loaded: false,
+  load() {
+    if (this.loaded) return;
+    this.loaded = true;
+    try {
+      const raw = localStorage.getItem(this.KEY);
+      if (raw) {
+        const d = JSON.parse(raw);
+        if (d && typeof d === 'object') {
+          this.data.recipes = d.recipes || {};
+          this.data.parts = d.parts || {};
+        }
+      }
+    } catch (e) {}
+  },
+  save() { try { localStorage.setItem(this.KEY, JSON.stringify(this.data)); } catch (e) {} },
+  pk(type, key) { return type + ':' + key; },
+  hasPart(type, key) { return !!this.data.parts[this.pk(type, key)] || ownCount(type, key) > 0; },
+  markPart(type, key, quiet) {
+    const k = this.pk(type, key);
+    this.data.parts[k] = this.data.parts[k] || 1;
+    if (!quiet) { this.save(); UI.codexBadge(); }
+  },
+  scanParts() {
+    let added = 0;
+    for (const t of ['core', 'elem', 'rune']) {
+      for (const k in PART_SETS[t]) {
+        if (ownCount(t, k) > 0 && !this.data.parts[this.pk(t, k)]) { this.data.parts[this.pk(t, k)] = 1; added++; }
+      }
+    }
+    if (added) { this.save(); UI.codexBadge(); }
+    return added;
+  },
+  partCount() {
+    let n = 0;
+    for (const t of ['core', 'elem', 'rune']) for (const k in PART_SETS[t]) if (this.hasPart(t, k)) n++;
+    return n;
+  },
+  partTotal() { return Object.keys(CORES).length + Object.keys(ELEMENTS).length + Object.keys(RUNES).length; },
+  foundCount() { let n = 0; for (const r of CODEX_RECIPES) if (this.data.recipes[r.id]) n++; return n; },
+  total() { return CODEX_RECIPES.length; },
+  /* called when a slot actually fires: a new combination is registered */
+  noteSkill(sk) {
+    this.load();
+    if (!sk || !sk.cores || !sk.cores.length) return;
+    const cores = sk.cores, elems = sk.elems || [], runes = sk.runes || [];
+    const sig = cores.join('+') + '|' + elems.join('+') + '|' + runes.join('+');
+    if (this.seen.has(sig)) return;
+    this.seen.add(sig);
+    this.scanParts();
+    const found = [];
+    for (const rec of CODEX_RECIPES) {
+      if (!recipeMatches(rec, cores, elems, runes)) continue;
+      const had = this.data.recipes[rec.id];
+      this.data.recipes[rec.id] = (this.data.recipes[rec.id] || 0) + 1;
+      if (!had) found.push(rec);
+    }
+    if (!found.length) { this.save(); return; }
+    this.save();
+    this.fresh += found.length;
+    const n = found.length;
+    found.forEach((rec, i) => {
+      setTimeout(() => {
+        if (G.state !== 'play' && G.state !== 'title' && G.state !== 'codex') return;
+        UI.toast('도감 등재 · ' + rec.name + (n > 1 ? ' (+' + n + ')' : ''), 'gold');
+        if (Game.popup) Game.popup(rec.name, Game.px, Game.py - 70, rec.color, true);
+        Snd.codex();
+        UI.codexBadge();
+      }, i * 160);
+    });
+  }
+};
+Codex.load();
+
 /* ---------------- game state ---------------- */
 const G = {
   state: 'title',
@@ -1340,6 +1695,7 @@ const G = {
   stage: 0,
   buff: { power: 0, haste: 0, regen: 0 },
   hurtDir: null,
+  endless: 0, perfect: 0,
   started: false
 };
 
@@ -1364,6 +1720,7 @@ function resetRun() {
   G.dmgSec = 0;
   G.stage = 0;
   G.hurtDir = null;
+  G.endless = 0; G.perfect = 0;
   G.started = false;
   if (G.buff) { G.buff.power = 0; G.buff.haste = 0; G.buff.regen = 0; }
   rebuildSkills();
@@ -1496,6 +1853,9 @@ function teamDps() {
 }
 
 function rebuildSkills() {
+  Codex.load();
+  Codex.scanParts();
+  Codex.seen.clear();
   const was = G.equipped;
   G.equipped = [];
   const res = {};
@@ -1576,9 +1936,17 @@ const UI = {
     $('btnCraft').addEventListener('click', () => this.openCraft());
     $('btnDash').addEventListener('pointerdown', (e) => { e.preventDefault(); Input.dashReq = true; Snd.init(); });
     $('btnSound').addEventListener('click', () => this.toggleSound());
+    $('btnCodex').addEventListener('click', () => this.openCodex());
+    $('btnCodexHud').addEventListener('click', () => this.openCodex());
+    $('btnPauseCodex').addEventListener('click', () => { this.hide('pause'); this.openCodex(); });
+    $('codexClose').addEventListener('click', () => this.closeCodex());
+    $('codexDone').addEventListener('click', () => this.closeCodex());
     $('btnPause').addEventListener('click', () => this.pause());
     $('craftClose').addEventListener('click', () => this.closeCraft());
     $('craftDone').addEventListener('click', () => this.closeCraft());
+    $('cmDone').addEventListener('click', () => this.closeCraft());
+    $('cmClear').addEventListener('click', () => this.clearSlot());
+    $('cmRecommend').addEventListener('click', () => this.recommend());
     $('craftClear').addEventListener('click', () => this.clearSlot());
     $('craftRecommend').addEventListener('click', () => this.recommend());
     $('btnResume').addEventListener('click', () => this.resume());
@@ -1589,10 +1957,12 @@ const UI = {
     try { G.muted = localStorage.getItem('sf_muted') === '1'; } catch (e) {}
     Snd.muted = G.muted;
     this.syncSound();
+    Codex.scanParts();
+    this.codexBadge();
     try { G.best = parseFloat(localStorage.getItem('sf_best') || '0') || 0; } catch (e) {}
     this.renderBest();
     if (('ontouchstart' in window) || navigator.maxTouchPoints > 0) {
-      $('hints').innerHTML = '<span><b>드래그</b> 이동</span><span><b>슬롯 탭</b> 공격 선택</span><span><b>조합</b> 버튼</span>';
+      $('hints').innerHTML = '<span><b>드래그</b> 이동</span><span><b>슬롯 탭</b> 공격 선택</span><span><b>조합</b> 버튼</span><span><b>❖</b> 도감</span>';
     }
     this.setStage(0, true);
   },
@@ -1609,7 +1979,7 @@ const UI = {
   show(id) { $(id).classList.remove('hidden'); },
   hide(id) { $(id).classList.add('hidden'); },
   modalOpen() {
-    return ['levelup', 'craft', 'pause', 'gameover'].some((id) => !$(id).classList.contains('hidden'));
+    return ['levelup', 'craft', 'pause', 'gameover', 'codex'].some((id) => !$(id).classList.contains('hidden'));
   },
   showHint(txt) {
     const el = $('hint');
@@ -1617,7 +1987,7 @@ const UI = {
     const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
     el.innerHTML = txt || (touch
       ? '화면을 <b>드래그</b>해 이동 · <b>슬롯 탭</b>으로 공격 선택 · <b>조합</b>으로 마법 제작'
-      : '<b>WASD</b> 이동 · <b>SPACE</b> 대시 · <b>1~4</b> 공격 선택 · <b>TAB</b> 조합');
+      : '<b>WASD</b> 이동 · <b>SPACE</b> 대시 · <b>1~4</b> 공격 선택 · <b>TAB</b> 조합 · <b>K</b> 도감');
     el.classList.add('on');
     clearTimeout(this.hintT);
     this.hintT = setTimeout(() => el.classList.remove('on'), 6500);
@@ -1665,7 +2035,8 @@ const UI = {
     if (!G.muted) { Snd.init(); Snd.gem(); }
   },
   escape() {
-    if (!$('craft').classList.contains('hidden')) this.closeCraft();
+    if (!$('codex').classList.contains('hidden')) this.closeCodex();
+    else if (!$('craft').classList.contains('hidden')) this.closeCraft();
     else if (!$('levelup').classList.contains('hidden')) { /* must pick */ }
     else if (!$('pause').classList.contains('hidden')) this.resume();
     else if (G.state === 'play') this.pause();
@@ -1678,6 +2049,83 @@ const UI = {
     this.show('pause');
   },
   resume() { this.hide('pause'); G.state = 'play'; },
+
+  /* ---- codex ---- */
+  codexBadge() {
+    const found = Codex.foundCount(), total = Codex.total();
+    const t = $('codexTitleProg');
+    if (t) t.textContent = found + '/' + total;
+    const dot = $('codexDot');
+    if (dot) {
+      dot.textContent = Codex.fresh;
+      dot.classList.toggle('hide', Codex.fresh <= 0);
+      if (Codex.fresh > 0) {
+        const b = $('btnCodexHud');
+        b.classList.remove('alert'); void b.offsetWidth; b.classList.add('alert');
+      }
+    }
+  },
+  toggleCodex() {
+    if (!$('codex').classList.contains('hidden')) { this.closeCodex(); return; }
+    this.openCodex();
+  },
+  openCodex() {
+    if (G.state === 'levelup' || G.state === 'dying' || G.state === 'over' || G.state === 'craft') return;
+    Snd.init();
+    this.codexReturn = G.state;
+    Codex.fresh = 0;
+    Codex.seen.clear();
+    if (G.state === 'play') G.state = 'codex';
+    this.renderCodex();
+    this.show('codex');
+    this.codexBadge();
+    Snd.tone(660, .12, 'sine', .05, 990);
+  },
+  closeCodex() {
+    this.hide('codex');
+    const r = this.codexReturn;
+    if (r === 'title') G.state = 'title';
+    else if (r === 'pause') { G.state = 'pause'; this.show('pause'); }
+    else if (G.state === 'codex') G.state = 'play';
+  },
+  renderCodex() {
+    const body = $('cdxbody');
+    const found = Codex.foundCount(), total = Codex.total();
+    $('cdxprog').textContent = '레시피 ' + found + '/' + total;
+    $('cdxfill').style.width = (total ? found / total * 100 : 0).toFixed(1) + '%';
+    $('cdxparts').textContent = '부품 ' + Codex.partCount() + '/' + Codex.partTotal();
+    $('cdxsub').textContent = found === total ? '도감 완성 — 모든 조합을 벼려냈습니다' : '발동한 레시피가 자동으로 등재됩니다';
+    let html = '';
+    for (const [tier, label, sub] of CODEX_TIERS) {
+      const list = CODEX_RECIPES.filter((r) => r.tier === tier);
+      const got = list.filter((r) => Codex.data.recipes[r.id]).length;
+      html += `<div class="cdxsec">${label}<span>${got}/${list.length} · ${sub}</span></div><div class="cdxgrid">`;
+      for (const rec of list) {
+        const seen = !!Codex.data.recipes[rec.id];
+        if (!seen) {
+          html += `<div class="cdx locked"><span class="cn">??? · 미발견</span>
+            <span class="cd" style="color:#a99fc8">힌트 · ${recipeHint(rec)}</span></div>`;
+        } else {
+          html += `<div class="cdx${Codex.data.recipes[rec.id] > 1 ? ' fresh' : ''}"><span class="cnt">×${Codex.data.recipes[rec.id]}</span>
+            <span class="cn" style="color:${rec.color}">${rec.name}</span>
+            <span class="cd">${rec.desc}</span>
+            <span class="ch">${recipeHint(rec)}</span></div>`;
+        }
+      }
+      html += '</div>';
+    }
+    html += '<div class="cdxsec">부품<span>보유한 부품은 자동 등재</span></div><div class="cdxparts">';
+    for (const [type, label] of [['core', '코어'], ['elem', '속성'], ['rune', '룬']]) {
+      for (const k in PART_SETS[type]) {
+        const d = PART_SETS[type][k];
+        const own = Codex.hasPart(type, k);
+        html += `<span class="cdxpart${own ? ' own' : ''}" style="${own ? 'border-color:' + hexA(d.color, .45) + ';background:' + hexA(d.color, .1) + ';color:' + d.color : ''}"><b>${own ? d.glyph : '?'}</b>${own ? d.name : '???'}</span>`;
+      }
+    }
+    html += '</div>';
+    body.innerHTML = html;
+    body.scrollTop = 0;
+  },
 
   /* ---- HUD ---- */
   renderDock() {
@@ -1729,6 +2177,11 @@ const UI = {
     $('lvlbadge').textContent = 'LV ' + G.level;
     $('timer').textContent = fmtTime(G.time);
     $('kills').textContent = G.kills;
+    if (G.endless && this._endlessShown !== G.endless) {
+      this._endlessShown = G.endless;
+      $('stagenum').textContent = '∞';
+      $('stagename').textContent = '심연의 균열 · 심화 ' + G.endless;
+    }
     const c = $('combar');
     if (G.combo >= 3) {
       c.classList.add('on');
@@ -1899,7 +2352,9 @@ const UI = {
   openCraft(slotIdx) {
     if (G.state === 'title' || G.state === 'over') return;
     Snd.init();
-    if (G.state === 'play') G.state = 'craft';
+    this._craftFromPause = G.state === 'pause';
+    if (this._craftFromPause) this.hide('pause');
+    if (G.state === 'play' || G.state === 'pause') G.state = 'craft';
     if (typeof slotIdx === 'number' && slotIdx < G.slotCount) this.craftSlot = slotIdx;
     if (this.craftSlot >= G.slotCount) this.craftSlot = G.slotCount - 1;
     this.show('craft');
@@ -1913,6 +2368,14 @@ const UI = {
     if (G.state === 'play' && G.slots[this.craftSlot] && slotCores(G.slots[this.craftSlot]).length) {
       Game.setActiveSlot(this.craftSlot, { silent: true });
     }
+    /* crafting opened from the pause menu goes back to that menu, not a frozen game */
+    if (this._craftFromPause) {
+      this._craftFromPause = false;
+      G.state = 'pause';
+      if ($('pausesub')) $('pausesub').textContent = fmtTime(G.time) + ' · 구역 ' + STAGES[G.stage].num;
+      if ($('pausestats')) $('pausestats').innerHTML = '처치 <b>' + G.kills + '</b> · 레벨 <b>' + G.level + '</b> · DPS <b>' + Math.round(teamDps()) + '</b>';
+      this.show('pause');
+    }
   },
   toggleCraft() {
     if (G.state === 'title' || G.state === 'over' || G.state === 'levelup') return;
@@ -1920,6 +2383,124 @@ const UI = {
     else if (!$('pause').classList.contains('hidden')) { this.hide('pause'); this.openCraft(); }
     else this.openCraft();
   },
+  /* one part toggle, shared by the desktop library and the phone lanes */
+  togglePart(type, key) {
+    const i = this.craftSlot;
+    if (i >= G.slotCount) { this.toast('먼저 슬롯을 해금하세요', 'cyan'); return; }
+    if (!G.slots[i]) G.slots[i] = { cores: [], elems: [], runes: [] };
+    const s = G.slots[i];
+    const arr = type === 'core' ? slotCores(s).slice() : type === 'elem' ? slotElems(s).slice() : slotRunes(s).slice();
+    const lim = type === 'core' ? MAX_CORES : type === 'elem' ? MAX_ELEMS : MAX_RUNES;
+    const at = arr.indexOf(key);
+    if (at >= 0) arr.splice(at, 1);
+    else {
+      if (slotPartCount(s) >= MAX_PARTS) { this.toast('부품은 최대 ' + MAX_PARTS + '칸입니다', 'cyan'); return; }
+      if (arr.length >= lim) { this.toast((type === 'core' ? '코어' : type === 'elem' ? '속성' : '룬') + '은 최대 ' + lim + '개입니다', 'cyan'); return; }
+      arr.push(key);
+    }
+    if (type === 'core') s.cores = arr;
+    else if (type === 'elem') s.elems = arr;
+    else s.runes = arr;
+    if (!slotCores(s).length) G.slots[i] = null;
+    Game.purgeSlot(i);
+    rebuildSkills();
+    this.renderCraft();
+    const now = G.slots[i] ? skillName(G.slots[i]) : '';
+    if (now) {
+      const full = slotElems(G.slots[i]).length && slotRunes(G.slots[i]).length;
+      this.toast((full ? '★ ' : '') + now + (full ? ' 완성!' : ''), at >= 0 ? null : 'gold');
+      Snd.craft();
+    } else Snd.tone(300, .08, 'sine', .04, 180);
+  },
+
+  /* phone layout: slot tabs + result + three horizontal lanes, no vertical scroll */
+  renderCraftMobile() {
+    const slotsEl = $('cmSlots');
+    if (!slotsEl) return;
+    const keep = {};
+    document.querySelectorAll('#cmRows .cm-scroll').forEach((el) => { keep[el.dataset.type] = el.scrollLeft; });
+    let sh = '';
+    for (let i = 0; i < 4; i++) {
+      const locked = i >= G.slotCount;
+      const sl = G.slots[i];
+      const cs = slotCores(sl);
+      const nm = locked ? '잠김' : cs.length ? cs.map((k) => CORES[k].name).join('·') : '비어 있음';
+      const dps = !locked && cs.length ? Math.round(slotDps(sl)) : 0;
+      sh += `<button class="cm-slot${i === this.craftSlot ? ' sel' : ''}${locked ? ' lock' : ''}" data-slot="${i}" aria-label="슬롯 ${i + 1} ${nm}">
+        <span class="n">${locked ? 'LV' + SLOT_LV[i] : 'SLOT ' + (i + 1)}</span>
+        <span class="t">${nm}</span>
+        <span class="d">${locked ? '해금' : dps ? dps + ' DPS' : '코어를 고르세요'}</span></button>`;
+    }
+    slotsEl.innerHTML = sh;
+    slotsEl.querySelectorAll('.cm-slot').forEach((el) => {
+      el.addEventListener('click', () => {
+        const i = +el.dataset.slot;
+        if (i >= G.slotCount) { this.toast('슬롯 ' + (i + 1) + '은(는) LV ' + SLOT_LV[i] + '에 해금돼요', 'cyan'); return; }
+        this.craftSlot = i;
+        this.renderCraft();
+        Snd.tone(660, .05, 'sine', .03, 880);
+      });
+    });
+    const slot = G.slots[this.craftSlot];
+    const cs = slotCores(slot), es = slotElems(slot), rs = slotRunes(slot);
+    const total = cs.length + es.length + rs.length;
+    const dps = cs.length ? Math.round(slotDps(slot)) : 0;
+    let tags = '';
+    es.forEach((k) => {
+      const e = ELEMENTS[k];
+      tags += `<span class="cm-tag" style="color:${e.color};border-color:${hexA(e.color, .5)};background:${hexA(e.color, .12)}">${e.name} · ${e.effect}</span>`;
+    });
+    rs.forEach((k) => {
+      const r = RUNES[k];
+      tags += `<span class="cm-tag" style="color:${r.color};border-color:${hexA(r.color, .45)};background:${hexA(r.color, .1)}">${r.name}</span>`;
+    });
+    const share = dps > 0 ? Math.round(slotDps(slot) / Math.max(1, teamDps()) * 100) : 0;
+    $('cmPreview').innerHTML = `<div class="cm-pvhead">
+        <span class="cm-pvname" style="${cs.length ? 'color:' + skillColor(slot) : 'color:#8f86ab'}">${cs.length ? skillName(slot) : '빈 슬롯'}</span>
+        <span class="cm-pvdps">${dps || '—'}<small>DPS</small></span>
+      </div>
+      <div class="cm-meta">${cs.length ? '부품 <b>' + total + '/' + MAX_PARTS + '</b> · 코어 ' + cs.length + ' · 속성 ' + es.length + ' · 룬 ' + rs.length + ' · 팀 지분 ' + share + '%' : '코어 → 속성 → 룬 순서로 고르면 위에서 결과가 바로 바뀝니다'}</div>
+      <div class="cm-tags">${tags || '<span class="cm-meta">속성·룬을 고르면 효과가 여기에 표시됩니다</span>'}</div>`;
+    const groups = [
+      ['core', '코어', '형태', (k) => CORES[k], cs, MAX_CORES],
+      ['elem', '속성', '효과', (k) => ELEMENTS[k], es, MAX_ELEMS],
+      ['rune', '룬', '변형', (k) => RUNES[k], rs, MAX_RUNES]
+    ];
+    let rows = '';
+    for (const [type, label, sub, get, list, lim] of groups) {
+      let cards = '';
+      let any = false;
+      for (const k in PART_SETS[type]) {
+        const cnt = ownCount(type, k);
+        if (!cnt) continue;
+        any = true;
+        const d = get(k);
+        const on = list.includes(k);
+        let delta = '';
+        if (on) delta = '장착 ✓';
+        else if (list.length >= lim || total >= MAX_PARTS) delta = '가득';
+        else {
+          const cand = { cores: cs.slice(), elems: es.slice(), runes: rs.slice() };
+          (type === 'core' ? cand.cores : type === 'elem' ? cand.elems : cand.runes).push(k);
+          const after = slotDps(cand);
+          delta = !dps ? '+' + Math.round(after) + ' DPS' : (after >= dps ? '+' : '') + Math.round((after - dps) / dps * 100) + '%';
+        }
+        cards += `<button class="cm-card${on ? ' on' : ''}" data-type="${type}" data-key="${k}" style="--c:${d.color}" aria-pressed="${on}" aria-label="${d.name} ${on ? '빼기' : '넣기'}">
+          <span class="g">${d.glyph}</span><span class="n">${d.name}</span><span class="d">${delta}</span></button>`;
+      }
+      if (!any) cards = '<div class="cm-empty">아직 없음 · 적을 쓰러뜨리거나 상자를 부수세요</div>';
+      rows += `<div class="cm-row r-${type}"><div class="cm-label"><b>${label}</b><span>${sub} ${list.length}/${lim}</span></div>
+        <div class="cm-scroll" data-type="${type}">${cards}</div></div>`;
+    }
+    $('cmRows').innerHTML = rows;
+    document.querySelectorAll('#cmRows .cm-scroll').forEach((el) => {
+      if (keep[el.dataset.type]) el.scrollLeft = keep[el.dataset.type];
+      el.querySelectorAll('.cm-card').forEach((c) => {
+        c.addEventListener('click', () => this.togglePart(c.dataset.type, c.dataset.key));
+      });
+    });
+  },
+
   clearSlot() {
     const i = this.craftSlot;
     if (G.slots[i]) {
@@ -2055,35 +2636,7 @@ const UI = {
     }
     $('lib').innerHTML = lib;
     $('lib').querySelectorAll('.part').forEach((el) => {
-      el.addEventListener('click', () => {
-        const type = el.dataset.type, key = el.dataset.key;
-        const i = this.craftSlot;
-        if (i >= G.slotCount) { this.toast('먼저 슬롯을 해금하세요', 'cyan'); return; }
-        if (!G.slots[i]) G.slots[i] = { cores: [], elems: [], runes: [] };
-        const s = G.slots[i];
-        const arr = type === 'core' ? slotCores(s).slice() : type === 'elem' ? slotElems(s).slice() : slotRunes(s).slice();
-        const lim = type === 'core' ? MAX_CORES : type === 'elem' ? MAX_ELEMS : MAX_RUNES;
-        const at = arr.indexOf(key);
-        if (at >= 0) arr.splice(at, 1);
-        else {
-          if (slotPartCount(s) >= MAX_PARTS) { this.toast('부품은 최대 ' + MAX_PARTS + '칸입니다', 'cyan'); return; }
-          if (arr.length >= lim) { this.toast((type === 'core' ? '코어' : type === 'elem' ? '속성' : '룬') + '은 최대 ' + lim + '개입니다', 'cyan'); return; }
-          arr.push(key);
-        }
-        if (type === 'core') s.cores = arr;
-        else if (type === 'elem') s.elems = arr;
-        else s.runes = arr;
-        if (!slotCores(s).length) G.slots[i] = null;
-        Game.purgeSlot(i);
-        rebuildSkills();
-        this.renderCraft();
-        const now = G.slots[i] ? skillName(G.slots[i]) : '';
-        if (now) {
-          const full = slotElems(G.slots[i]).length && slotRunes(G.slots[i]).length;
-          this.toast((full ? '★ ' : '') + now + (full ? ' 완성!' : ''), at >= 0 ? null : 'gold');
-          Snd.craft();
-        } else Snd.tone(300, .08, 'sine', .04, 180);
-      });
+      el.addEventListener('click', () => this.togglePart(el.dataset.type, el.dataset.key));
     });
 
     /* --- preview --- */
@@ -2134,6 +2687,7 @@ const UI = {
     if (fulls) sy += `<div style="margin-top:5px"><b>완성 조합 ${fulls}개</b> — 코어+속성+룬을 모두 채우면 피해 +12%</div>`;
     if (!sy) sy = '<b>팁</b> — 코어·속성·룬을 섞어 넣으면 이름·판정·이펙트가 모두 융합됩니다.';
     $('synergy').innerHTML = sy;
+    this.renderCraftMobile();
   },
 
   /* ---- game over ---- */
@@ -2224,6 +2778,36 @@ const BOSSES = [
   { name: '심연의 군주', hp: 2900, color: '#ff6a8a', ring: '#ff2d5e', shape: 1 },
   { name: '폭풍의 눈', hp: 4300, color: '#7fd6ff', ring: '#37b6ff', shape: 2 }
 ];
+/* every boss rotates through three telegraphed attacks:
+   slam (circle under the player) -> charge (a lane) -> fan (a cone of bolts) */
+const BOSS_PATTERNS = [
+  ['slam', 'charge', 'slam', 'fan'],
+  ['fan', 'slam', 'charge', 'fan'],
+  ['charge', 'fan', 'slam', 'charge']
+];
+
+/* does an incoming hazard cover this point? shared by damage and perfect dodge */
+function hazardHits(h, x, y, pad) {
+  pad = pad || 0;
+  if (!h) return false;
+  if (h.kind === 'line') {
+    const cs = Math.cos(h.a), sn = Math.sin(h.a);
+    const dx = x - h.x0, dy = y - h.y0;
+    const proj = dx * cs + dy * sn;
+    const perp = Math.abs(-dx * sn + dy * cs);
+    return proj > -24 && proj < h.len + 24 && perp < h.w / 2 + pad;
+  }
+  if (h.kind === 'fan') {
+    const dx = x - h.x, dy = y - h.y;
+    const d = Math.hypot(dx, dy);
+    if (d > h.radius + pad || d < 1) return d < 40;
+    let da = Math.atan2(dy, dx) - h.a;
+    while (da > Math.PI) da -= TAU;
+    while (da < -Math.PI) da += TAU;
+    return Math.abs(da) < h.half + pad / Math.max(40, d);
+  }
+  return Math.hypot(x - h.x, y - h.y) < (h.r || 0) + pad;
+}
 
 const Grid = {
   cell: 72, map: new Map(),
@@ -2279,6 +2863,8 @@ const Game = {
     this.shake = 0; this.hitstop = 0; this.flash = 0;
     this.spawnT = 0; this.waveT = 0; this.bossT = 0; this.eliteT = 0; this.hazardT = 4; this.secT = 0;
     this.uid = 1; this.slowT = 0; this.playerSlow = 0; this.stage = 0;
+    G.endless = 0; G.endlessT = 0; G.endlessBossT = 0; G.endlessBossLv = 0;
+    UI._endlessShown = 0;
     World.props.forEach((p) => { p.hp = p.type === 'crate' ? 2 : 1; p.dead = false; });
     World.circles.forEach((c2) => { c2.charge = 0; c2.active = 0; });
     World.shrines.forEach((s) => { s.cd = 0; });
@@ -2452,6 +3038,29 @@ const Game = {
           life: 0.34, max: 0.34, size: rnd(4, 1.5), color: '#c8f7ff', glow: true });
       }
       this.effects.push({ type: 'dash', x: this.px, y: this.py, a: Math.atan2(this.dashY, this.dashX), t: 0, dur: 0.28, color: '#a9e7ff' });
+      /* perfect dodge: dashing out of an attack that is about to land refunds the dash */
+      let perfect = null;
+      for (const h of this.hazards) {
+        if (h.done || h.t < h.delay - 0.36) continue;
+        if (!hazardHits(h, this.px, this.py, 12)) continue;
+        perfect = h; break;
+      }
+      if (perfect) {
+        this.dashCd = 0;
+        this.invuln = Math.max(this.invuln, 0.4);
+        G.perfect = (G.perfect || 0) + 1;
+        this.popup('완벽 회피', this.px, this.py - 48, '#9fe8ff', true);
+        UI.toast('완벽 회피 · 대시 즉시 회복', 'cyan');
+        this.slowmo(0.16, 0.35);
+        this.shakeAdd(3);
+        Snd.perfect();
+        this.effects.push({ type: 'hitring', x: this.px, y: this.py, r: 64, t: 0, dur: 0.4, color: '#9fe8ff' });
+        for (let i = 0; i < 22; i++) {
+          const a = rnd(TAU);
+          this.particles.push({ x: this.px, y: this.py, vx: Math.cos(a) * rnd(300, 80), vy: Math.sin(a) * rnd(300, 80),
+            life: rnd(.6, .25), max: .6, size: rnd(5, 1.5), color: i % 2 ? '#ffffff' : '#9fe8ff', glow: true });
+        }
+      }
     }
     Input.dashReq = false;
     this.invuln = Math.max(0, this.invuln - dt);
@@ -2646,7 +3255,11 @@ const Game = {
       this.numbers.push({ x: e.x + rnd(8, -8), y: e.y - e.r * 0.7, vy: -58, vx: rnd(26, -26), life: 0.7, max: 0.7,
         val: Math.round(amt), crit, color: opts.color || '#fff' });
     }
-    if (crit) Snd.crit();
+    if (crit) {
+      Snd.crit();
+      this.effects.push({ type: 'hitring', x: e.x, y: e.y, r: e.r * 1.5, t: 0, dur: 0.22, color: '#fff2c0' });
+      this.shakeAdd(1.2);
+    }
     if (opts.color) {
       for (let i = 0; i < 4; i++) this.particles.push({ x: e.x + rnd(8, -8), y: e.y + rnd(8, -8), vx: rnd(110, -110), vy: rnd(110, -110), life: .3, max: .3, size: rnd(3, 1), color: opts.color, glow: true });
     }
@@ -2713,6 +3326,15 @@ const Game = {
       this.flash = 0.9;
       this.slowmo(0.8, 0.22);
       this.hitstop = Math.max(this.hitstop, 0.1);
+      this.effects.push({ type: 'hitring', x: e.x, y: e.y, r: 180, t: 0, dur: 0.5, color: '#ffffff' });
+      if (G.endless) {
+        for (let i = 0; i < 2; i++) {
+          const un = this.randomUnownedPart();
+          if (un) this.drops.push({ x: e.x + rnd(70, -70), y: e.y + rnd(70, -70), type: 'part', part: un, t: 0, ph: rnd(TAU), vy: -100 });
+        }
+        this.dropRewardBurst(e.x, e.y);
+        this.popup('심화 보상', e.x, e.y - 96, '#ffd479', true);
+      }
     }
     if (e.poison) {
       for (const o of this.enemies) {
@@ -2720,6 +3342,18 @@ const Game = {
         if (Math.hypot(o.x - e.x, o.y - e.y) < 110) { o.poison = Math.max(o.poison || 0, 3); o.poisonDps = (o.poisonDps || 0) + 3; }
       }
     }
+  },
+
+  /* endless reward burst: a ring of gems, orbs and sparks */
+  dropRewardBurst(x, y) {
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * TAU;
+      this.gems.push({ x: x + Math.cos(a) * 46, y: y + Math.sin(a) * 46, v: 3, t: 0, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, ph: rnd(TAU) });
+    }
+    this.drops.push({ x: x + 30, y: y, type: 'life', t: 0, ph: rnd(TAU), vy: -90 });
+    this.drops.push({ x: x - 30, y: y, type: 'life', t: 0, ph: rnd(TAU), vy: -90 });
+    this.effects.push({ type: 'ring', x, y, r: 24, max: 260, t: 0, dur: 0.7, color: '#ffd479', hits: new Set(), noDmg: true });
+    Snd.coin();
   },
 
   /* ---------- element application ---------- */
@@ -2799,6 +3433,7 @@ const Game = {
 
   fireSkill(sk) {
     this.fires = (this.fires || 0) + 1;
+    Codex.noteSkill(sk);
     const P = this;
     const mul = this.dmgMul();
     const opt = { color: sk.color, sk, canCrit: true, critChance: sk.critChance, critMul: sk.critMul };
@@ -2906,6 +3541,7 @@ const Game = {
       if (sk.idx !== G.activeSlot) continue;
       for (const sub of sk.parts) {
         if (sub.kind !== 'orbit') continue;
+      Codex.noteSkill(sub);
       sub.angle += sub.spd * dt * (G.buff.haste > 0 ? 1.5 : 1);
       const R = sub.radius * 0.5;
       for (let i = 0; i < sub.count; i++) {
@@ -3076,22 +3712,23 @@ const Game = {
     return e;
   },
 
-  spawnBoss(idx) {
+  spawnBoss(idx, boost) {
     const def = BOSSES[Math.min(idx, BOSSES.length - 1)];
     const a = rnd(TAU);
     const x = clamp(this.px + Math.cos(a) * 230, 140, MAP - 140);
     const y = clamp(this.py + Math.sin(a) * 230, 140, MAP - 140);
-    const hp = def.hp * (1 + G.time / 210 + Math.pow(G.time / 200, 1.5)) * 0.7;
+    const nm = def.name + (boost > 1 ? ' · 심화 ' + Math.round(boost) : '');
+    const hp = def.hp * (1 + G.time / 210 + Math.pow(G.time / 200, 1.5)) * 0.7 * (boost || 1);
     const e = {
       id: this.uid++, type: 'boss', x, y, r: 50, color: def.color, ring: def.ring, bossIdx: def.shape,
-      hp, maxhp: hp, spd: 42, dmg: 26, xp: 45, flash: 0, ph: 0, boss: true, name: def.name,
+      hp, maxhp: hp, spd: 42, dmg: 26, xp: 45, flash: 0, ph: 0, boss: true, name: nm,
       kx: 0, ky: 0, burn: 0, burnDps: 0, poison: 0, poisonDps: 0, bleed: 0, bleedDps: 0, holyMark: 0,
-      slow: 0, slowT: 0, freezeT: 0,
-      atk: 2.4, summon: 5, dead: false, wob: 0, phase: 0, slamT: 0, lastSk: null, stageRim: def.ring
+      slow: 0, slowT: 0, freezeT: 0, patI: 0, phase2: false, boost: boost || 1,
+      atk: 2.2, summon: 5, dead: false, wob: 0, phase: 0, slamT: 0, lastSk: null, stageRim: def.ring
     };
     this.enemies.push(e);
-    UI.bossBar(true, 1, def.name);
-    UI.toast('⚠ ' + def.name + ' 등장', 'rose');
+    UI.bossBar(true, 1, nm);
+    UI.toast('⚠ ' + nm + ' 등장', 'rose');
     this.popup('WARNING', this.px, this.py - 70, def.ring, true);
     Snd.boss();
     this.flash = 0.6;
@@ -3105,6 +3742,27 @@ const Game = {
       this.particles.push({ x, y, vx: Math.cos(aa) * rnd(320, 60), vy: Math.sin(aa) * rnd(320, 60), life: rnd(1.1, .4), max: 1.1, size: rnd(8, 2), color: def.color, glow: true });
     }
     return e;
+  },
+
+  /* telegraphed boss attacks: the warning is drawn before anything hits */
+  bossAttack(e, kind) {
+    if (!e || e.dead) return;
+    if (kind === 'charge') {
+      const a = Math.atan2(this.py - e.y, this.px - e.x);
+      const len = clamp(Math.hypot(this.px - e.x, this.py - e.y) + 240, 420, 780);
+      this.hazards.push({ x: e.x, y: e.y, x0: e.x, y0: e.y, a, len, w: 86, t: 0, delay: 0.92,
+        dmg: e.dmg * 1.15, color: e.ring, kind: 'line', done: false, boss: e });
+      Snd.warn();
+    } else if (kind === 'fan') {
+      const a = Math.atan2(this.py - e.y, this.px - e.x);
+      this.hazards.push({ x: e.x, y: e.y, a, half: 0.5, radius: 440, t: 0, delay: 0.98,
+        dmg: e.dmg * 0.7, color: e.ring, kind: 'fan', done: false, boss: e });
+      Snd.warn();
+    } else {
+      this.hazards.push({ x: this.px, y: this.py, r: 118, t: 0, delay: 0.98, dmg: e.dmg * 1.1,
+        color: e.ring, kind: 'boss', done: false, boss: e });
+      Snd.tone(120, 0.5, 'sawtooth', 0.08, 70);
+    }
   },
 
   updateEnemies(dt) {
@@ -3154,11 +3812,22 @@ const Game = {
 
       if (e.boss) {
         if (e.freezeT <= 0 && dd > 74) { e.x += dx / dd * spd * dt; e.y += dy / dd * spd * dt; }
+        if (!e.phase2 && e.hp < e.maxhp * 0.5) {
+          e.phase2 = true;
+          e.summon = Math.min(e.summon, 4);
+          e.atk = Math.min(e.atk, 1.2);
+          this.effects.push({ type: 'rune', x: e.x, y: e.y, t: 0, dur: 0.9, color: e.ring, r: 150 });
+          this.effects.push({ type: 'ring', x: e.x, y: e.y, r: 24, max: 300, t: 0, dur: 0.6, color: e.ring, hits: new Set(), noDmg: true });
+          UI.toast('⚠ ' + e.name + ' 격노 — 공격이 빨라집니다', 'rose');
+          this.shakeAdd(9);
+          Snd.warn();
+        }
         e.atk -= dt;
         if (e.atk <= 0 && e.freezeT <= 0) {
-          e.atk = 3.8;
-          this.hazards.push({ x: P.px, y: P.py, r: 118, t: 0, delay: 0.95, dmg: e.dmg * 1.1, color: e.ring, kind: 'boss', done: false });
-          Snd.tone(120, 0.5, 'sawtooth', 0.08, 70);
+          const table = BOSS_PATTERNS[Math.min(e.bossIdx || 0, BOSS_PATTERNS.length - 1)];
+          const kind = table[(e.patI = ((e.patI || 0) + 1) % table.length)];
+          this.bossAttack(e, kind);
+          e.atk = e.phase2 ? 2.4 : 3.7;
         }
         e.summon -= dt;
         if (e.summon <= 0) {
@@ -3330,12 +3999,51 @@ const Game = {
           this.effects.push({ type: 'boom', x: h.x, y: h.y, r: h.r, t: 0, dur: 0.7, color: h.color });
           Snd.slow();
           this.playerSlow = Math.max(this.playerSlow, 1.2);
+        } else if (h.kind === 'line') {
+          const cs = Math.cos(h.a), sn = Math.sin(h.a);
+          const ex = h.x0 + cs * h.len, ey = h.y0 + sn * h.len;
+          this.shakeAdd(14);
+          this.hitstop = Math.max(this.hitstop, 0.05);
+          Snd.boom();
+          this.effects.push({ type: 'beam', x1: h.x0, y1: h.y0, x2: ex, y2: ey, t: 0, dur: 0.38, color: h.color, width: h.w * 0.62 });
+          this.effects.push({ type: 'boom', x: ex, y: ey, r: 84, t: 0, dur: 0.55, color: h.color });
+          for (let k = 0; k < 34; k++) {
+            const u = k / 34;
+            this.particles.push({ x: h.x0 + cs * h.len * u + rnd(h.w * .4, -h.w * .4) * -sn,
+              y: h.y0 + sn * h.len * u + rnd(h.w * .4, -h.w * .4) * cs,
+              vx: cs * rnd(320, 40) + rnd(60, -60), vy: sn * rnd(320, 40) + rnd(60, -60),
+              life: rnd(.7, .25), max: .7, size: rnd(7, 2), color: k % 3 ? h.color : '#ffffff', glow: true });
+          }
+          for (const o of this.enemies) if (!o.dead && hazardHits(h, o.x, o.y, o.r)) { o.kx += cs * 260; o.ky += sn * 260; }
+          for (const pr of World.props) if (!pr.dead && hazardHits(h, pr.x, pr.y, pr.r)) this.breakProp(pr);
+          if (hazardHits(h, this.px, this.py, 2)) this.hurtPlayer(h.dmg, h.x0, h.y0);
+          const b = h.boss;
+          if (b && !b.dead) {
+            for (let k = 0; k < 8; k++) this.trails.push({ x: b.x + rnd(20, -20), y: b.y + rnd(20, -20), t: 0.4, max: 0.4, f: 1 });
+            b.x = clamp(h.x0 + cs * h.len * 0.66, 90, MAP - 90);
+            b.y = clamp(h.y0 + sn * h.len * 0.66, 90, MAP - 90);
+          }
+        } else if (h.kind === 'fan') {
+          Snd.fan();
+          this.shakeAdd(8);
+          this.effects.push({ type: 'boom', x: h.x, y: h.y, r: 120, t: 0, dur: 0.45, color: h.color });
+          const n = 7, spread = h.half * 1.8;
+          for (let k = 0; k < n; k++) {
+            const a = h.a - spread / 2 + (k / (n - 1)) * spread;
+            this.ebullets.push({ x: h.x + Math.cos(a) * 46, y: h.y + Math.sin(a) * 46,
+              vx: Math.cos(a) * 250, vy: Math.sin(a) * 250, r: 9, dmg: h.dmg, life: 3.2, color: h.color, t: 0 });
+          }
+          for (let k = 0; k < 18; k++) {
+            const a = h.a + rnd(h.half, -h.half);
+            this.particles.push({ x: h.x + Math.cos(a) * 52, y: h.y + Math.sin(a) * 52, vx: Math.cos(a) * rnd(260, 60), vy: Math.sin(a) * rnd(260, 60),
+              life: rnd(.6, .2), max: .6, size: rnd(5, 1.5), color: h.color, glow: true });
+          }
         }
         if (h.kind === 'boss') {
           this.shakeAdd(11);
           Snd.boom();
           this.effects.push({ type: 'boom', x: h.x, y: h.y, r: h.r, t: 0, dur: 0.55, color: h.color });
-          if (d < h.r) this.hurtPlayer(h.dmg, h.x, h.y);
+          if (hazardHits(h, this.px, this.py, 4)) this.hurtPlayer(h.dmg, h.x, h.y);
           for (let k = 0; k < 26; k++) {
             const a = rnd(TAU);
             this.particles.push({ x: h.x + Math.cos(a) * h.r * 0.6, y: h.y + Math.sin(a) * h.r * 0.6, vx: Math.cos(a) * rnd(280, 50), vy: Math.sin(a) * rnd(280, 50), life: rnd(.8, .3), max: .8, size: rnd(7, 2), color: h.color, glow: true });
@@ -3482,6 +4190,50 @@ const Game = {
     if (G.bossWave < BOSSES.length && G.time > this.bossTime[G.bossWave]) {
       const bossAlive = this.enemies.some((e) => e.boss && !e.dead);
       if (!bossAlive) { this.spawnBoss(G.bossWave); G.bossWave++; }
+    }
+    /* after the third boss the run deepens instead of ending */
+    if (G.bossWave >= BOSSES.length) {
+      if (!G.endless) {
+        G.endless = 1;
+        G.endlessT = 0;
+        G.endlessBossT = 26;
+        G.endlessBossLv = 0;
+        UI.toast('∞ 엔드리스 심화 — 보상이 계속 쏟아집니다', 'gold');
+        this.popup('ENDLESS', this.px, this.py - 80, '#ffd479', true);
+        this.flash = 0.8;
+        this.flashColor = 'white';
+        this.shakeAdd(12);
+        Snd.endless();
+      }
+      G.endlessT += dt;
+      if (G.endlessT > 32) {
+        G.endlessT = 0;
+        G.endless++;
+        const n = 8 + Math.min(18, G.endless * 2);
+        for (let i = 0; i < n; i++) {
+          const a = rnd(TAU), R = Math.max(VIEW_W, VIEW_H) * 0.66 + rnd(120);
+          const x = clamp(this.px + Math.cos(a) * R, 70, MAP - 70);
+          const y = clamp(this.py + Math.sin(a) * R, 70, MAP - 70);
+          const r = Math.random();
+          this.spawnEnemy(r < .3 ? 'slime' : r < .55 ? 'skull' : r < .75 ? 'bat' : r < .9 ? 'warg' : 'mage', x, y, false);
+        }
+        this.spawnEnemy('warg', clamp(this.px + rnd(220, -220), 90, MAP - 90), clamp(this.py + rnd(220, -220), 90, MAP - 90), true);
+        const un = this.randomUnownedPart();
+        if (un) this.drops.push({ x: this.px + rnd(60, -60), y: this.py + rnd(60, -60), type: 'part', part: un, t: 0, ph: rnd(TAU), vy: -90 });
+        this.popup('심화 웨이브 ' + G.endless, this.px, this.py - 64, '#ff9a6b', true);
+        UI.toast('심화 웨이브 ' + G.endless + ' — 정예와 부품 보상', 'rose');
+        Snd.warn();
+      }
+      G.endlessBossT -= dt;
+      if (G.endlessBossT <= 0) {
+        G.endlessBossT = 88;
+        const bossAlive = this.enemies.some((e) => e.boss && !e.dead);
+        if (!bossAlive) {
+          G.endlessBossLv = (G.endlessBossLv || 0) + 1;
+          this.spawnBoss(G.endlessBossLv % BOSSES.length, 1 + 0.45 * (G.endlessBossLv - 1));
+          UI.toast('심화 보스 — 처치하면 부품이 쏟아집니다', 'gold');
+        }
+      }
     }
   },
 
@@ -4924,9 +5676,88 @@ function drawBullets() {
   }
 }
 
+function drawLineTelegraph(h, p) {
+  const cs = Math.cos(h.a), sn = Math.sin(h.a);
+  const ex = h.x0 + cs * h.len, ey = h.y0 + sn * h.len;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.translate(h.x0, h.y0);
+  ctx.rotate(h.a);
+  /* lane body */
+  const grad = ctx.createLinearGradient(0, 0, h.len, 0);
+  grad.addColorStop(0, hexA(h.color, 0.06 + p * 0.12));
+  grad.addColorStop(0.75, hexA(h.color, 0.1 + p * 0.22));
+  grad.addColorStop(1, hexA(h.color, 0.04 + p * 0.1));
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, -h.w / 2, h.len, h.w);
+  /* edges */
+  ctx.strokeStyle = hexA(h.color, 0.35 + p * 0.5);
+  ctx.lineWidth = 2;
+  ctx.setLineDash([14, 10]);
+  ctx.lineDashOffset = -T * 60;
+  ctx.beginPath(); ctx.moveTo(0, -h.w / 2); ctx.lineTo(h.len, -h.w / 2);
+  ctx.moveTo(0, h.w / 2); ctx.lineTo(h.len, h.w / 2); ctx.stroke();
+  ctx.setLineDash([]);
+  /* chevrons marching toward the player */
+  for (let k = 0; k < 4; k++) {
+    const u = ((T * 0.9 + k * 0.25) % 1);
+    const x = h.len * (0.15 + u * 0.8);
+    const a = (1 - u) * (0.4 + p * 0.5);
+    ctx.strokeStyle = hexA('#ffffff', a * 0.5);
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(x - 12, -h.w * 0.26); ctx.lineTo(x + 4, 0); ctx.lineTo(x - 12, h.w * 0.26); ctx.stroke();
+  }
+  /* fill front edge as it charges */
+  ctx.fillStyle = hexA('#ffffff', Math.max(0, p - 0.72) * 1.6);
+  ctx.fillRect(h.len * (0.86 + p * 0.14), -h.w / 2, 4, h.w);
+  ctx.restore();
+  /* target marker at the end */
+  ctx.save();
+  ctx.strokeStyle = hexA(h.color, 0.5 + p * 0.4);
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(ex, ey, 20 + p * 10, 0, TAU); ctx.stroke();
+  ctx.restore();
+}
+
+function drawFanTelegraph(h, p) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.translate(h.x, h.y);
+  const r = h.radius;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, r, h.a - h.half, h.a + h.half);
+  ctx.closePath();
+  ctx.fillStyle = hexA(h.color, 0.08 + p * 0.2);
+  ctx.fill();
+  ctx.strokeStyle = hexA(h.color, 0.45 + p * 0.5);
+  ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(h.a - h.half) * r, Math.sin(h.a - h.half) * r); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(h.a + h.half) * r, Math.sin(h.a + h.half) * r); ctx.stroke();
+  /* leading arc: the part of the cone that has charged up */
+  ctx.beginPath(); ctx.arc(0, 0, r * (0.2 + p * 0.8), h.a - h.half, h.a + h.half);
+  ctx.strokeStyle = hexA('#ffffff', 0.2 + p * 0.55); ctx.lineWidth = 3 + p * 2; ctx.stroke();
+  ctx.setLineDash([12, 9]);
+  ctx.lineDashOffset = -T * 50;
+  ctx.beginPath(); ctx.arc(0, 0, r * (0.35 + p * 0.62), h.a - h.half, h.a + h.half); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(h.a - h.half) * r, Math.sin(h.a - h.half) * r);
+  ctx.moveTo(0, 0); ctx.lineTo(Math.cos(h.a + h.half) * r, Math.sin(h.a + h.half) * r); ctx.stroke();
+  ctx.setLineDash([]);
+  /* spokes filling up */
+  for (let k = 0; k <= 6; k++) {
+    const a = h.a - h.half + (k / 6) * h.half * 2;
+    ctx.strokeStyle = hexA('#ffffff', 0.06 + p * 0.16);
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(Math.cos(a) * 30, Math.sin(a) * 30); ctx.lineTo(Math.cos(a) * r * p, Math.sin(a) * r * p); ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawEffectsUnder() {
   for (const h of Game.hazards) {
     const p = clamp(h.t / h.delay, 0, 1);
+    if (h.kind === 'line') { drawLineTelegraph(h, p); continue; }
+    if (h.kind === 'fan') { drawFanTelegraph(h, p); continue; }
     ctx.save();
     ctx.translate(h.x, h.y);
     const col = h.kind === 'frost' ? '#9fe8ff' : h.kind === 'void' ? '#a06bff' : h.color;
@@ -4940,6 +5771,21 @@ function drawEffectsUnder() {
     if (p > 0.55) {
       ctx.strokeStyle = hexA('#ffffff', (p - .55) * .8); ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.arc(0, 0, h.r * (0.95 - (p - .55) * .2), 0, TAU); ctx.stroke();
+    }
+    if (h.kind === 'boss') {
+      /* countdown ticks: the smaller the ring, the sooner it lands */
+      ctx.strokeStyle = hexA('#ffffff', 0.5 + p * 0.4);
+      ctx.lineWidth = 2.4;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * TAU + T * 0.6;
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a) * h.r * (0.72 - p * 0.3), Math.sin(a) * h.r * (0.72 - p * 0.3));
+        ctx.lineTo(Math.cos(a) * h.r * (0.86 - p * 0.3), Math.sin(a) * h.r * (0.86 - p * 0.3));
+        ctx.stroke();
+      }
+      ctx.strokeStyle = hexA(h.color, 0.55 + p * 0.45);
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, h.r * (0.94 - p * 0.94), 0, TAU); ctx.stroke();
     }
     ctx.restore();
   }
@@ -5173,6 +6019,24 @@ function drawEffects() {
       ctx.strokeStyle = 'rgba(255,255,255,' + a * .8 + ')'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, -e.r); ctx.lineTo(0, e.r); ctx.stroke();
       ctx.globalCompositeOperation = 'source-over';
+      ctx.restore();
+    } else if (e.type === 'hitring') {
+      const q = clamp(e.t / e.dur, 0, 1);
+      const a = 1 - q;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = hexA(e.color, a * .9);
+      ctx.lineWidth = 4 * a + .6;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.25 + q * 1.05), 0, TAU); ctx.stroke();
+      ctx.strokeStyle = hexA(e.color, a * .35);
+      ctx.lineWidth = 1.2;
+      for (let k = 0; k < 6; k++) {
+        const an = (k / 6) * TAU + q * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(e.x + Math.cos(an) * e.r * 0.4, e.y + Math.sin(an) * e.r * 0.4);
+        ctx.lineTo(e.x + Math.cos(an) * e.r * (0.8 + q * 0.9), e.y + Math.sin(an) * e.r * (0.8 + q * 0.9));
+        ctx.stroke();
+      }
       ctx.restore();
     } else if (e.type === 'killring') {
       const q = clamp(e.t / e.dur, 0, 1);
@@ -5534,7 +6398,39 @@ function boot() {
       tiles() { return World.ground.width; },
       setStage(i) { Game.enterStage(i); },
       setTime(t) { G.time = t; },
-      damage() { return G.dmgDealt; }
+      damage() { return G.dmgDealt; },
+      codex() {
+        return {
+          found: Codex.foundCount(), total: Codex.total(), parts: Codex.partCount(), partTotal: Codex.partTotal(),
+          recipes: JSON.parse(JSON.stringify(Codex.data.recipes)),
+          hinted: CODEX_RECIPES.filter((r) => !Codex.data.recipes[r.id]).length,
+          fresh: Codex.fresh
+        };
+      },
+      openCodex() { UI.openCodex(); },
+      closeCodex() { UI.closeCodex(); },
+      codexVisible() { return !$('codex').classList.contains('hidden'); },
+      codexRows() { return $('cdxbody').querySelectorAll('.cdx').length; },
+      resetCodex() { Codex.data = { recipes: {}, parts: {} }; Codex.seen.clear(); Codex.save(); UI.codexBadge(); },
+      forceCodex(id) {
+        const rec = CODEX_RECIPES.find((r) => r.id === id);
+        if (!rec) return false;
+        Codex.data.recipes[id] = (Codex.data.recipes[id] || 0) + 1; Codex.save(); UI.codexBadge(); return true;
+      },
+      hazardsInfo() { return Game.hazards.map((h) => ({ kind: h.kind, t: +h.t.toFixed(2), delay: h.delay, done: !!h.done })); },
+      bossAttack(kind) { const b = Game.enemies.find((e) => e.boss && !e.dead); if (b) { Game.bossAttack(b, kind || 'charge'); return true; } return false; },
+      spawnLine(len) {
+        const b = Game.enemies.find((e) => e.boss && !e.dead);
+        Game.hazards.push({ x: Game.px, y: Game.py, x0: Game.px, y0: Game.py, a: 0, len: 500, w: 86, t: 0, delay: 0.9, dmg: 20, color: '#ff6a8a', kind: 'line', done: false, boss: b || null });
+        return true;
+      },
+      state2() { return { endless: G.endless, perfect: G.perfect, bossWave: G.bossWave, hazards: Game.hazards.length }; },
+      endlessNow() { G.bossWave = BOSSES.length; G.time = Math.max(G.time, 300); },
+      perfectNow() { Game.dashCd = 0; Game.hazards.push({ x: Game.px, y: Game.py, r: 140, t: 0.8, delay: 0.9, dmg: 10, color: '#ff9a3d', kind: 'boss', done: false }); return Game.hazards.length; },
+      pressDash() { Input.dashReq = true; },
+      audio() { return { ctx: Snd.ac ? Snd.ac.state : 'none', muted: Snd.muted, time: Snd.ac ? +Snd.ac.currentTime.toFixed(2) : 0, voices: Snd.voices }; },
+      toggleMute() { UI.toggleSound(); return Snd.muted; },
+      badge() { const d = $('codexDot'); return d ? { hidden: d.classList.contains('hide'), n: d.textContent } : null; }
     };
   }
 }
