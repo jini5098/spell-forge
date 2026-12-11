@@ -405,6 +405,12 @@ button:active{transform:scale(.97)}
   .cm-row.r-core::before{border-color:rgba(242,205,133,.85)}
   .cm-row.r-elem::before{border-color:rgba(127,230,255,.85)}
   .cm-row.r-rune::before{border-color:rgba(178,140,255,.85)}
+  .cm-row.on::before{background:currentColor;box-shadow:0 0 10px currentColor}
+  .cm-row.r-core.on::before{color:#f2cd85}
+  .cm-row.r-elem.on::before{color:#7fe6ff}
+  .cm-row.r-rune.on::before{color:#b28cff}
+  .cm-rows.syn::before{width:3px;background:linear-gradient(180deg,#ffd479,#7fe6ff,#c08cff);box-shadow:0 0 10px rgba(127,230,255,.55)}
+  .cm-syn{font-size:10.5px;font-weight:900;padding:2px 8px;border-radius:999px;color:#1b1206;background:linear-gradient(90deg,#ffd479,#9fe8ff);white-space:nowrap;line-height:1.25}
   .cm-label{width:46px;flex:none;display:flex;flex-direction:column;gap:0;line-height:1.15}
   .cm-label b{font-size:12px;font-weight:900;color:#ffe6a8}
   .cm-label span{font-size:9.5px;color:#b3a9cf;font-weight:700}
@@ -505,6 +511,9 @@ button:active{transform:scale(.97)}
 .cdx .cn{font-size:11.5px;font-weight:900;color:#fff;display:flex;align-items:center;gap:4px;padding-right:16px}
 .cdx .cd{font-size:9.5px;line-height:1.4;color:#c6bde2}
 .cdx .ch{font-size:8.5px;color:#8f86ab;line-height:1.35}
+.cdx-eq{margin-top:6px;min-height:44px;width:100%;border-radius:10px;border:1px solid rgba(242,205,133,.5);background:rgba(242,205,133,.14);color:#ffe9b0;font:800 12px/1 var(--font);cursor:pointer;transition:transform .12s,background .2s}
+.cdx-eq:active{transform:scale(.96)}
+.cdx-eq:disabled{opacity:.45;cursor:default;border-color:rgba(255,255,255,.15);background:rgba(255,255,255,.04);color:#a79dc4}
 .cdx.locked{border-style:dashed;background:rgba(255,255,255,.015)}
 .cdx.locked .cn{color:#8b82a8}
 .cdx .cnt{position:absolute;right:7px;top:6px;font-size:8.5px;color:#ffd479;font-weight:900}
@@ -1371,7 +1380,7 @@ function buildWorld() {
   /* ---- layout ---- */
   const cx = WORLD_CENTER, cy = WORLD_CENTER;
   World.pillars.length = 0; World.torches.length = 0; World.circles.length = 0;
-  World.shrines.length = 0; World.props.length = 0;
+  World.shrines.length = 0; World.props.length = 0; Game.altars = []; Game.altarTimer = 18;
   World.cracks.length = 0; World.crystals.length = 0; World.glyphs.length = 0;
 
   for (let i = 0; i < 10; i++) {
@@ -2106,10 +2115,12 @@ const UI = {
           html += `<div class="cdx locked"><span class="cn">??? · 미발견</span>
             <span class="cd" style="color:#a99fc8">힌트 · ${recipeHint(rec)}</span></div>`;
         } else {
+          const canEq = G.started && UI.canEquipRecipe(rec);
+          const eqBtn = G.started ? `<button class="cdx-eq" data-eq="${rec.id}"${canEq ? '' : ' disabled'}>${canEq ? '⚡ 바로 장착' : '재료 미보유'}</button>` : '';
           html += `<div class="cdx${Codex.data.recipes[rec.id] > 1 ? ' fresh' : ''}"><span class="cnt">×${Codex.data.recipes[rec.id]}</span>
             <span class="cn" style="color:${rec.color}">${rec.name}</span>
             <span class="cd">${rec.desc}</span>
-            <span class="ch">${recipeHint(rec)}</span></div>`;
+            <span class="ch">${recipeHint(rec)}</span>${eqBtn}</div>`;
         }
       }
       html += '</div>';
@@ -2125,6 +2136,54 @@ const UI = {
     html += '</div>';
     body.innerHTML = html;
     body.scrollTop = 0;
+    body.querySelectorAll('.cdx-eq[data-eq]').forEach((btn) => {
+      btn.addEventListener('click', () => this.equipRecipe(btn.dataset.eq));
+    });
+  },
+  canEquipRecipe(rec) {
+    const r = rec.req || {};
+    if (r.cores && !r.cores.every((k) => ownCount('core', k) > 0)) return false;
+    if (r.elems && !r.elems.every((k) => ownCount('elem', k) > 0)) return false;
+    if (r.runes && !r.runes.every((k) => ownCount('rune', k) > 0)) return false;
+    const ownedCores = Object.keys(PART_SETS.core).filter((k) => ownCount('core', k) > 0);
+    if (!ownedCores.length) return false;
+    if (r.minCores && ownedCores.length < r.minCores) return false;
+    if (r.minElems && Object.keys(PART_SETS.elem).filter((k) => ownCount('elem', k) > 0).length < r.minElems) return false;
+    if (r.minRunes && Object.keys(PART_SETS.rune).filter((k) => ownCount('rune', k) > 0).length < r.minRunes) return false;
+    return true;
+  },
+  equipRecipe(id) {
+    const rec = CODEX_RECIPES.find((x) => x.id === id);
+    if (!rec || !this.canEquipRecipe(rec)) return;
+    const idx = this.craftSlot < G.slotCount ? this.craftSlot : 0;
+    const r = rec.req || {};
+    const owned = (t) => Object.keys(PART_SETS[t]).filter((k) => ownCount(t, k) > 0);
+    const cores = (r.cores ? r.cores.slice() : []);
+    while (cores.length < Math.max(1, r.minCores || 0)) {
+      const next = owned('core').find((k) => !cores.includes(k));
+      if (!next) break;
+      cores.push(next);
+    }
+    const elems = (r.elems ? r.elems.slice() : []);
+    while (elems.length < (r.minElems || 0)) {
+      const next = owned('elem').find((k) => !elems.includes(k));
+      if (!next) break;
+      elems.push(next);
+    }
+    const runes = (r.runes ? r.runes.slice() : []);
+    while (runes.length < (r.minRunes || 0)) {
+      const next = owned('rune').find((k) => !runes.includes(k));
+      if (!next) break;
+      runes.push(next);
+    }
+    G.slots[idx] = { cores: cores.slice(0, MAX_CORES), elems: elems.slice(0, MAX_ELEMS), runes: runes.slice(0, MAX_RUNES) };
+    G.activeSlot = idx;
+    Game.purgeSlot(idx);
+    rebuildSkills();
+    this.closeCodex();
+    this.renderDock();
+    this.toast('✦ ' + rec.name + ' 바로 장착!', 'gold');
+    Snd.craft();
   },
 
   /* ---- HUD ---- */
@@ -2445,7 +2504,11 @@ const UI = {
     const cs = slotCores(slot), es = slotElems(slot), rs = slotRunes(slot);
     const total = cs.length + es.length + rs.length;
     const dps = cs.length ? Math.round(slotDps(slot)) : 0;
+    const activeSyns = cs.length ? CODEX_RECIPES.filter((r) => recipeMatches(r, cs, es, rs)) : [];
     let tags = '';
+    activeSyns.slice(0, 2).forEach((r) => {
+      tags += `<span class="cm-syn">✦ ${r.name}</span>`;
+    });
     es.forEach((k) => {
       const e = ELEMENTS[k];
       tags += `<span class="cm-tag" style="color:${e.color};border-color:${hexA(e.color, .5)};background:${hexA(e.color, .12)}">${e.name} · ${e.effect}</span>`;
@@ -2489,10 +2552,12 @@ const UI = {
           <span class="g">${d.glyph}</span><span class="n">${d.name}</span><span class="d">${delta}</span></button>`;
       }
       if (!any) cards = '<div class="cm-empty">아직 없음 · 적을 쓰러뜨리거나 상자를 부수세요</div>';
-      rows += `<div class="cm-row r-${type}"><div class="cm-label"><b>${label}</b><span>${sub} ${list.length}/${lim}</span></div>
+      rows += `<div class="cm-row r-${type}${list.length ? ' on' : ''}"><div class="cm-label"><b>${label}</b><span>${sub} ${list.length}/${lim}</span></div>
         <div class="cm-scroll" data-type="${type}">${cards}</div></div>`;
     }
-    $('cmRows').innerHTML = rows;
+    const rowsEl = $('cmRows');
+    rowsEl.classList.toggle('syn', activeSyns.length > 0);
+    rowsEl.innerHTML = rows;
     document.querySelectorAll('#cmRows .cm-scroll').forEach((el) => {
       if (keep[el.dataset.type]) el.scrollLeft = keep[el.dataset.type];
       el.querySelectorAll('.cm-card').forEach((c) => {
@@ -3091,6 +3156,49 @@ const Game = {
         }
       } else if (!inside) c.charge = Math.max(0, c.charge - dt * 0.6);
       if (c.active > 0) c.active -= dt;
+    }
+
+    if (!this.altars) this.altars = [];
+    this.altarTimer = (this.altarTimer ?? 18) - dt;
+    if (this.altarTimer <= 0) {
+      this.altarTimer = 32;
+      if (this.altars.length < 2) {
+        const a = rnd(TAU), dist = rnd(440, 290);
+        const kinds = ['frenzy', 'magnet', 'nova'];
+        this.altars.push({ x: clamp(this.px + Math.cos(a) * dist, 120, World.W - 120), y: clamp(this.py + Math.sin(a) * dist, 120, World.H - 120), kind: kinds[Math.floor(rnd(kinds.length))], r: 26, ph: rnd(TAU) });
+      }
+    }
+    for (let i = this.altars.length - 1; i >= 0; i--) {
+      const al = this.altars[i];
+      if (Math.hypot(this.px - al.x, this.py - al.y) < al.r + 24) {
+        this.altars.splice(i, 1);
+        if (al.kind === 'frenzy') {
+          G.buff.haste = Math.max(G.buff.haste, 10);
+          G.buff.power = Math.max(G.buff.power, 10);
+          UI.toast('⚡ 별빛 제단 · 10초 광란(공속+공격력)', 'gold');
+          this.effects.push({ type: 'rune', x: al.x, y: al.y, t: 0, dur: 1, color: '#ffd479', r: 85 });
+        } else if (al.kind === 'magnet') {
+          for (const g of this.gems) g.magnet = true;
+          UI.toast('🧲 별빛 제단 · 전장 보석 자석 흡입!', 'cyan');
+          this.effects.push({ type: 'rune', x: al.x, y: al.y, t: 0, dur: 1, color: '#7fe6ff', r: 95 });
+        } else {
+          let hit = 0;
+          for (const e of this.enemies) {
+            if (!e.dead && Math.hypot(e.x - al.x, e.y - al.y) < 320) {
+              this.damageEnemy(e, 260, '#ffe9b0', false);
+              hit++;
+            }
+          }
+          this.shakeAdd(9);
+          UI.toast('💥 별빛 제단 · 성광 폭발 (' + hit + '체 적중)', 'gold');
+          this.effects.push({ type: 'ring', x: al.x, y: al.y, t: 0, dur: 0.55, color: '#ffe9b0', r: 320 });
+        }
+        Snd.codex();
+        for (let k = 0; k < 22; k++) {
+          const ka = rnd(TAU);
+          this.particles.push({ x: al.x, y: al.y, vx: Math.cos(ka) * rnd(160, 40), vy: Math.sin(ka) * rnd(160, 40), life: 0.7, max: 0.7, size: rnd(4.5, 2), color: '#ffe9b0', glow: true });
+        }
+      }
     }
 
     for (const s of World.shrines) {
@@ -4530,6 +4638,27 @@ function drawCircles() {
       ctx.strokeStyle = hexA(c.color, .3 + pulse * .3); ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, 0, c.r * (1.05 + pulse * 0.12), 0, TAU); ctx.stroke();
     }
+    ctx.restore();
+  }
+}
+function drawAltars() {
+  if (!Game.altars) return;
+  for (const al of Game.altars) {
+    if (!inView(al.x, al.y, 120)) continue;
+    const col = al.kind === 'frenzy' ? '#ffd479' : al.kind === 'magnet' ? '#7fe6ff' : '#ffe9b0';
+    const gl = al.kind === 'frenzy' ? '⚡' : al.kind === 'magnet' ? '🧲' : '✦';
+    const bob = Math.sin(T * 3 + al.ph) * 4;
+    ctx.save();
+    ctx.translate(al.x, al.y + bob);
+    drawGlow(0, 0, 72, hexA(col, .28), 1);
+    ctx.strokeStyle = col; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(0, 0, al.r + Math.sin(T * 4 + al.ph) * 2, 0, TAU); ctx.stroke();
+    ctx.fillStyle = 'rgba(14,11,28,.85)';
+    ctx.beginPath(); ctx.arc(0, 0, al.r * .78, 0, TAU); ctx.fill();
+    ctx.fillStyle = col;
+    ctx.font = 'bold 18px ' + FONT;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(gl, 0, 1);
     ctx.restore();
   }
 }
@@ -6202,6 +6331,7 @@ function drawEdgeIndicators() {
     if (e.boss) pts.push({ x: e.x, y: e.y, color: e.color, glyph: '☠', size: 14 });
     else if (e.elite) pts.push({ x: e.x, y: e.y, color: '#ffd479', glyph: '✦', size: 10 });
   }
+  if (Game.altars) for (const al of Game.altars) if (Math.hypot(al.x - Game.px, al.y - Game.py) > 220) pts.push({ x: al.x, y: al.y, color: '#ffd479', glyph: '★', size: 11 });
   for (const s of World.shrines) if (s.cd <= 0 && Math.hypot(s.x - Game.px, s.y - Game.py) > 280) pts.push({ x: s.x, y: s.y, color: '#86f5a8', glyph: '✚', size: 10 });
   for (const p of pts) {
     const sx = (p.x - Game.cam.x) * ZOOM + W / 2;
@@ -6256,6 +6386,7 @@ function draw() {
   drawTorchGlow();
   drawCircles();
   drawShrines();
+  drawAltars();
   drawEffectsUnder();
   drawProps();
   drawGems();
