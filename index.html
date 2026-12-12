@@ -505,6 +505,10 @@ button:active{transform:scale(.97)}
 }
 
 /* codex */
+.cdxtabs{display:flex;gap:6px;margin-bottom:8px}
+.cdxtab{flex:1;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:#b9b0d8;font-size:11.5px;font-weight:800;cursor:pointer;transition:.15s}
+.cdxtab.on{color:#1b1206;border-color:rgba(255,212,121,.8);background:linear-gradient(180deg,#ffe49e,#f0b949)}
+
 .cdx-open{margin-top:2px;font-size:11px;font-weight:800;color:#cfc6ec;border:1px solid rgba(255,255,255,.14);
   background:rgba(255,255,255,.04);border-radius:10px;padding:7px 14px;display:inline-flex;gap:6px;align-items:center}
 .cdx-open em{font-style:normal;color:#ffd479;font-weight:900;font-size:10px}
@@ -707,6 +711,7 @@ button:active{transform:scale(.97)}
     </div>
     <div class="panel-body">
       <div class="cdxbar"><span class="cdxstat" id="cdxprog">레시피 0/0</span><div class="prog"><i id="cdxfill"></i></div><span class="cdxstat" id="cdxparts">부품 0/30</span></div>
+      <div class="cdxtabs" id="cdxtabs"></div>
       <div class="cdxscroll" id="cdxbody"></div>
     </div>
     <div class="panel-foot">
@@ -2146,15 +2151,31 @@ const UI = {
   renderCodex() {
     const body = $('cdxbody');
     const found = Codex.foundCount(), total = Codex.total();
+    const flt = this.codexFilter || 'all';
     $('cdxprog').textContent = '레시피 ' + found + '/' + total;
     $('cdxfill').style.width = (total ? found / total * 100 : 0).toFixed(1) + '%';
     $('cdxparts').textContent = '부품 ' + Codex.partCount() + '/' + Codex.partTotal();
     $('cdxsub').textContent = found === total ? '도감 완성 — 모든 조합을 벼려냈습니다' : '발동한 레시피가 자동으로 등재됩니다';
+    const tabsEl = $('cdxtabs');
+    if (tabsEl) {
+      tabsEl.innerHTML = [
+        ['all', `전체 (${total})`],
+        ['found', `발견 (${found})`],
+        ['unfound', `미발견 (${total - found})`]
+      ].map(([id, lb]) => `<button class="cdxtab${flt === id ? ' on' : ''}" data-flt="${id}">${lb}</button>`).join('');
+      tabsEl.querySelectorAll('.cdxtab').forEach((b) => {
+        b.addEventListener('click', () => { this.codexFilter = b.dataset.flt; this.renderCodex(); });
+      });
+    }
     let html = '';
+    let shownAny = false;
     for (const [tier, label, sub] of CODEX_TIERS) {
-      const list = CODEX_RECIPES.filter((r) => r.tier === tier);
-      const got = list.filter((r) => Codex.data.recipes[r.id]).length;
-      html += `<div class="cdxsec">${label}<span>${got}/${list.length} · ${sub}</span></div><div class="cdxgrid">`;
+      const allTier = CODEX_RECIPES.filter((r) => r.tier === tier);
+      const got = allTier.filter((r) => Codex.data.recipes[r.id]).length;
+      const list = allTier.filter((r) => flt === 'all' ? true : flt === 'found' ? !!Codex.data.recipes[r.id] : !Codex.data.recipes[r.id]);
+      if (!list.length) continue;
+      shownAny = true;
+      html += `<div class="cdxsec">${label}<span>${got}/${allTier.length} · ${sub}</span></div><div class="cdxgrid">`;
       for (const rec of list) {
         const seen = !!Codex.data.recipes[rec.id];
         if (!seen) {
@@ -2171,7 +2192,10 @@ const UI = {
       }
       html += '</div>';
     }
-    html += '<div class="cdxsec">부품<span>보유한 부품은 자동 등재</span></div><div class="cdxparts">';
+    if (!shownAny) {
+      html += `<div style="text-align:center;padding:24px 12px;color:#b9b0d8;font-size:12.5px">${flt === 'found' ? '아직 발견한 시너지가 없습니다. 조합으로 첫 시너지를 만들어 보세요!' : '🎉 모든 시너지 레시피를 발견했습니다!'}</div>`;
+    }
+        html += '<div class="cdxsec">부품<span>보유한 부품은 자동 등재</span></div><div class="cdxparts">';
     for (const [type, label] of [['core', '코어'], ['elem', '속성'], ['rune', '룬']]) {
       for (const k in PART_SETS[type]) {
         const d = PART_SETS[type][k];
