@@ -335,6 +335,8 @@ button:active{transform:scale(.97)}
 .libhead b{color:#d9d1f2}
 .libscroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:3px;scrollbar-width:none;scroll-snap-type:x proximity}
 .libscroll::-webkit-scrollbar{display:none}
+.part.syn{border-color:rgba(255,212,110,.65);box-shadow:0 0 12px rgba(255,195,80,.2)}
+.psyn{position:absolute;top:6px;right:7px;font-size:9px;font-weight:900;color:#ffe28a;background:rgba(255,195,70,.16);border:1px solid rgba(255,212,110,.45);border-radius:999px;padding:1px 5px;line-height:1.2}
 .part{position:relative;flex:0 0 auto;width:142px;scroll-snap-align:start;border-radius:11px;padding:8px 9px 7px;text-align:left;
   border:1px solid rgba(255,255,255,.11);background:linear-gradient(160deg,rgba(36,30,64,.9),rgba(11,9,24,.96));
   transition:transform .18s,box-shadow .22s,border-color .2s;display:flex;flex-direction:column;gap:2px;min-height:66px}
@@ -424,7 +426,7 @@ button:active{transform:scale(.97)}
   .cm-scroll{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 4px;scrollbar-width:none;
     flex:1;min-width:0;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;touch-action:pan-x}
   .cm-scroll::-webkit-scrollbar{display:none}
-  .cm-card{flex:0 0 auto;width:76px;min-height:66px;scroll-snap-align:start;border-radius:11px;
+  .cm-card{position:relative;flex:0 0 auto;width:76px;min-height:66px;scroll-snap-align:start;border-radius:11px;
     border:1px solid rgba(255,255,255,.1);background:linear-gradient(160deg,rgba(36,30,64,.9),rgba(11,9,24,.96));
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 3px;
     transition:transform .12s,border-color .2s,box-shadow .22s,background .2s}
@@ -434,6 +436,8 @@ button:active{transform:scale(.97)}
   .cm-card .d{font-size:10px;font-weight:900;color:#8dffb8;letter-spacing:.01em}
   .cm-card.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 14px rgba(255,255,255,.12);background:rgba(255,255,255,.07)}
   .cm-card.on .d{color:#ffe6a8}
+  .cm-card.syn{border-color:rgba(255,212,110,.65);box-shadow:0 0 12px rgba(255,195,80,.22)}
+  .cm-hint{position:absolute;top:4px;right:5px;font-size:10px;line-height:1;color:#ffd875;text-shadow:0 0 6px rgba(255,210,90,.8)}
   .cm-empty{flex:0 0 auto;min-width:170px;min-height:66px;display:flex;align-items:center;justify-content:center;
     font-size:10.5px;color:#8f86ab;border:1px dashed rgba(255,255,255,.14);border-radius:11px;padding:0 10px;text-align:center}
   .cm-actions{display:flex;gap:6px;margin-top:1px}
@@ -2602,16 +2606,18 @@ const UI = {
         any = true;
         const d = get(k);
         const on = list.includes(k);
-        let delta = '';
+        let delta = '', synHint = false;
         if (on) delta = '장착 ✓';
         else if (list.length >= lim || total >= MAX_PARTS) delta = '가득';
         else {
           const cand = { cores: cs.slice(), elems: es.slice(), runes: rs.slice() };
           (type === 'core' ? cand.cores : type === 'elem' ? cand.elems : cand.runes).push(k);
+          synHint = CODEX_RECIPES.some((r) => !activeSyns.includes(r) && recipeMatches(r, cand.cores, cand.elems, cand.runes));
           const after = slotDps(cand);
           delta = !dps ? '+' + Math.round(after) + ' DPS' : (after >= dps ? '+' : '') + Math.round((after - dps) / dps * 100) + '%';
         }
-        cards += `<button class="cm-card${on ? ' on' : ''}" data-type="${type}" data-key="${k}" style="--c:${d.color}" aria-pressed="${on}" aria-label="${d.name} ${on ? '빼기' : '넣기'}">
+        cards += `<button class="cm-card${on ? ' on' : ''}${synHint ? ' syn' : ''}" data-type="${type}" data-key="${k}" style="--c:${d.color}" aria-pressed="${on}" aria-label="${d.name} ${on ? '빼기' : '넣기'}">
+          ${synHint ? '<span class="cm-hint" title="시너지 완성">✦</span>' : ''}
           <span class="g">${d.glyph}</span><span class="n">${d.name}</span><span class="d">${delta}</span></button>`;
       }
       if (!any) cards = '<div class="cm-empty">아직 없음 · 적을 쓰러뜨리거나 상자를 부수세요</div>';
@@ -2721,6 +2727,7 @@ const UI = {
     const cs = slotCores(slot), es = slotElems(slot), rs = slotRunes(slot);
     const totalParts = cs.length + es.length + rs.length;
     const baseDps = cs.length ? slotDps(slot) : 0;
+    const activeSynsD = cs.length ? CODEX_RECIPES.filter((r) => recipeMatches(r, cs, es, rs)) : [];
     const groups = [
       ['core', '형태 코어', (k) => CORES[k], '최대 3 · 동시 발동'],
       ['elem', '속성', (k) => ELEMENTS[k], '최대 3 · 중첩 효과'],
@@ -2738,7 +2745,7 @@ const UI = {
         any = true;
         const d = get(k);
         const on = list.includes(k);
-        let deltaHtml = '';
+        let deltaHtml = '', synHintD = false;
         if (on) deltaHtml = '<span class="pdelta same">장착 중</span>';
         else if (list.length >= lim) deltaHtml = `<span class="pdelta down">${label} 가득 (${lim})</span>`;
         else if (totalParts >= MAX_PARTS) deltaHtml = `<span class="pdelta down">부품 가득 (${MAX_PARTS})</span>`;
@@ -2746,13 +2753,14 @@ const UI = {
           const cand = { cores: cs.slice(), elems: es.slice(), runes: rs.slice() };
           const cl = type === 'core' ? cand.cores : type === 'elem' ? cand.elems : cand.runes;
           cl.push(k);
+          synHintD = CODEX_RECIPES.some((r) => !activeSynsD.includes(r) && recipeMatches(r, cand.cores, cand.elems, cand.runes));
           const after = slotDps(cand), diff = after - baseDps;
           const pct = baseDps > 0 ? diff / baseDps * 100 : 0;
           deltaHtml = baseDps <= 0 ? `<span class="pdelta">+${Math.round(after)} DPS</span>`
             : `<span class="pdelta${pct < -0.5 ? ' down' : ''}">${pct >= 0 ? '+' : ''}${Math.round(pct)}% DPS</span>`;
         }
-        cards += `<button class="part${on ? ' on' : ''}" data-type="${type}" data-key="${k}" style="--c:${d.color}">
-          ${cnt > 1 ? `<span class="cnt">×${cnt}</span>` : ''}
+        cards += `<button class="part${on ? ' on' : ''}${synHintD ? ' syn' : ''}" data-type="${type}" data-key="${k}" style="--c:${d.color}">
+          ${synHintD ? '<span class="psyn">✦ 시너지</span>' : ''}${cnt > 1 ? `<span class="cnt">×${cnt}</span>` : ''}
           <span class="prow"><i class="pg">${d.glyph}</i><span class="pn">${d.name}</span></span>
           <span class="pd">${d.desc}</span>
           ${deltaHtml}
