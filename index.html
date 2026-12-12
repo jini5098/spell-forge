@@ -112,6 +112,10 @@ button:active{transform:scale(.97)}
 .stagechip .sn{overflow:hidden;text-overflow:ellipsis;font-weight:700;color:#efe8ff}
 .stagechip.changed{animation:chipPop .5s ease-out}
 @keyframes chipPop{0%{transform:scale(.86);opacity:.2}60%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+.bosscd{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;
+  background:rgba(12,10,24,.64);border:1px solid rgba(255,255,255,.1);font-size:9.5px;font-weight:700;
+  color:#c4b8e8;font-variant-numeric:tabular-nums;letter-spacing:.03em;backdrop-filter:blur(4px)}
+.bosscd.soon{border-color:rgba(255,180,90,.55);color:#ffd88d;background:rgba(48,26,10,.72)}
 .hud-right{display:flex;flex-direction:column;align-items:flex-end;gap:5px;justify-self:end;min-width:0}
 .killchip{display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;
   background:rgba(10,8,20,.66);border:1px solid var(--line);font-size:11px;color:#ffd9a8;font-variant-numeric:tabular-nums;
@@ -543,6 +547,9 @@ button:active{transform:scale(.97)}
 
 /* gameover */
 .go-panel{width:min(470px,100%)}
+.go-newbest{display:table;margin:0 auto 6px;padding:4px 12px;border-radius:999px;
+  background:linear-gradient(90deg,rgba(255,212,110,.22),rgba(255,155,70,.24));border:1px solid rgba(255,215,120,.65);
+  color:#ffe69e;font-size:11px;font-weight:900;letter-spacing:.06em;box-shadow:0 0 14px rgba(255,195,90,.28)}
 .go-title{font-size:30px;font-weight:900;letter-spacing:.05em;text-align:center;
   background:linear-gradient(180deg,#ffd7dd,#ff5f7d 60%,#8d0f2c);-webkit-background-clip:text;background-clip:text;color:transparent;
   filter:drop-shadow(0 0 18px rgba(255,60,100,.35))}
@@ -589,6 +596,7 @@ button:active{transform:scale(.97)}
     <div class="hud-center">
       <div class="timer" id="timer">00:00</div>
       <div class="stagechip" id="stagechip"><b id="stagenum">I</b><span class="sn" id="stagename">고대 석판 회랑</span></div>
+      <div class="bosscd hidden" id="bosscd"></div>
     </div>
   </div>
   <div class="bossbar hidden" id="bossbar"><i id="bossfill"></i><span id="bossname">고대의 골렘</span></div>
@@ -716,6 +724,7 @@ button:active{transform:scale(.97)}
 <div id="gameover" class="screen modal hidden">
   <div class="panel go-panel">
     <div class="panel-body" style="padding-top:16px">
+      <div class="go-newbest hidden" id="go-newbest">🏆 NEW BEST!</div>
       <div class="go-title">쓰러졌다</div>
       <div class="go-sub" id="gosub">심연의 무리가 당신을 삼켰습니다</div>
       <div class="stats-grid">
@@ -2247,6 +2256,25 @@ const UI = {
     $('xpfill').style.width = clamp(G.xp / G.xpNext * 100, 0, 100).toFixed(1) + '%';
     $('lvlbadge').textContent = 'LV ' + G.level;
     $('timer').textContent = fmtTime(G.time);
+    const bcd = $('bosscd');
+    if (bcd) {
+      const bossAlive = Game.enemies.some((e) => e.boss && !e.dead);
+      if (bossAlive) {
+        bcd.classList.add('hidden');
+      } else if (G.bossWave < BOSSES.length) {
+        const rem = Math.max(0, Math.ceil(Game.bossTime[G.bossWave] - G.time));
+        bcd.textContent = '보스까지 ' + fmtTime(rem);
+        bcd.classList.toggle('soon', rem <= 15);
+        bcd.classList.remove('hidden');
+      } else if (G.endless && G.endlessBossT > 0) {
+        const rem = Math.max(0, Math.ceil(G.endlessBossT));
+        bcd.textContent = '심화 보스 ' + fmtTime(rem);
+        bcd.classList.toggle('soon', rem <= 15);
+        bcd.classList.remove('hidden');
+      } else {
+        bcd.classList.add('hidden');
+      }
+    }
     $('kills').textContent = G.kills;
     if (G.endless && this._endlessShown !== G.endless) {
       this._endlessShown = G.endless;
@@ -2793,11 +2821,21 @@ const UI = {
       `<div class="go-b">발견 시너지<b>${synCount}/25</b></div>` +
       `<div class="go-b">별빛 제단<b>${G.altarUses || 0}회</b></div>`;
     this.drawChart();
-    if (G.kills > (G.bestKills || 0)) {
+    const newKills = G.kills > (G.bestKills || 0);
+    if (newKills) {
       G.bestKills = G.kills;
       try { localStorage.setItem('sf_best_kills', String(G.bestKills)); } catch (e) {}
     }
     const best = G.time > G.best;
+    const nb = $('go-newbest');
+    if (nb) {
+      if (best || newKills) {
+        nb.textContent = best && newKills ? '🏆 최고 생존 & 최다 처치 갱신!' : best ? '🏆 최고 생존 기록 갱신!' : '🏆 최다 처치 기록 갱신!';
+        nb.classList.remove('hidden');
+      } else {
+        nb.classList.add('hidden');
+      }
+    }
     if (best) {
       G.best = G.time;
       try { localStorage.setItem('sf_best', String(G.best)); } catch (e) {}
