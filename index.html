@@ -753,6 +753,7 @@ button:active{transform:scale(.97)}
     </div>
     <div class="panel-foot">
       <button class="btn ghost" id="btnGoTitle">처음으로</button>
+      <button class="btn ghost" id="btnGoCodex">📖 도감</button>
       <button class="btn gold" id="btnRetry" style="margin-left:auto">다시 도전</button>
     </div>
   </div>
@@ -1409,7 +1410,7 @@ function buildWorld() {
   /* ---- layout ---- */
   const cx = WORLD_CENTER, cy = WORLD_CENTER;
   World.pillars.length = 0; World.torches.length = 0; World.circles.length = 0;
-  World.shrines.length = 0; World.props.length = 0; Game.altars = []; Game.altarTimer = 18; Game.gimmicks = []; Game.gimmickT = 10; G.altarUses = 0;
+  World.shrines.length = 0; World.props.length = 0; Game.altars = []; Game.altarTimer = 18; Game.gimmicks = []; Game.gimmickT = 10; G.altarUses = 0; G.bossKills = 0;
   World.cracks.length = 0; World.crystals.length = 0; World.glyphs.length = 0;
 
   for (let i = 0; i < 10; i++) {
@@ -1992,6 +1993,7 @@ const UI = {
     $('btnQuit').addEventListener('click', () => { this.hide('pause'); Game.toTitle(); });
     $('btnRetry').addEventListener('click', () => { this.hide('gameover'); Game.start(); });
     $('btnGoTitle').addEventListener('click', () => { this.hide('gameover'); Game.toTitle(); });
+    $('btnGoCodex').addEventListener('click', () => { this.hide('gameover'); this.openCodex(); });
     try { G.muted = localStorage.getItem('sf_muted') === '1'; } catch (e) {}
     Snd.muted = G.muted;
     this.syncSound();
@@ -2122,7 +2124,7 @@ const UI = {
     this.openCodex();
   },
   openCodex() {
-    if (G.state === 'levelup' || G.state === 'dying' || G.state === 'over' || G.state === 'craft') return;
+    if (G.state === 'levelup' || G.state === 'dying' || G.state === 'craft') return;
     Snd.init();
     this.codexReturn = G.state;
     Codex.fresh = 0;
@@ -2138,6 +2140,7 @@ const UI = {
     const r = this.codexReturn;
     if (r === 'title') G.state = 'title';
     else if (r === 'pause') { G.state = 'pause'; this.show('pause'); }
+    else if (r === 'over') { G.state = 'over'; this.show('gameover'); }
     else if (G.state === 'codex') G.state = 'play';
   },
   renderCodex() {
@@ -2843,10 +2846,12 @@ const UI = {
     const share = totalDmg > 0 ? Math.round(mvpDmg / totalDmg * 100) : 0;
     $('go-mvp').innerHTML = `<span class="mk">MVP</span><span class="mn">${mvpName}</span><span class="ms">${totalDmg > 0 ? share + '% · ' + this.shortNum(mvpDmg) : '기록 없음'}</span>`;
     const synCount = Object.keys((Codex && Codex.data && Codex.data.recipes) || {}).length;
+    if ($('btnGoCodex')) $('btnGoCodex').textContent = `📖 도감 (${synCount}/25)`;
     if ($('go-badges')) $('go-badges').innerHTML =
       `<div class="go-b">완벽 회피<b>${G.perfect || 0}회</b></div>` +
       `<div class="go-b">발견 시너지<b>${synCount}/25</b></div>` +
-      `<div class="go-b">별빛 제단<b>${G.altarUses || 0}회</b></div>`;
+      `<div class="go-b">별빛 제단<b>${G.altarUses || 0}회</b></div>` +
+      (G.bossKills > 0 ? `<div class="go-b">보스 격파<b>${G.bossKills}회</b></div>` : '');
     this.drawChart();
     const newKills = G.kills > (G.bestKills || 0);
     if (newKills) {
@@ -3585,6 +3590,7 @@ const Game = {
       this.effects.push({ type: 'boom', x: e.x, y: e.y, r: 230, t: 0, dur: 0.9, color: e.color });
       this.effects.push({ type: 'ring', x: e.x, y: e.y, r: 20, max: 520, t: 0, dur: 1.0, color: '#ffffff', hits: new Set(), noDmg: true });
       UI.toast('보스 처치!', 'gold');
+      G.bossKills = (G.bossKills || 0) + 1;
       this.popup('BOSS DOWN', e.x, e.y - 60, '#fff', true);
       UI.bossBar(false);
       Snd.craft();
