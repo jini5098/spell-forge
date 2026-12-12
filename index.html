@@ -126,9 +126,12 @@ button:active{transform:scale(.97)}
   text-shadow:0 0 14px rgba(255,190,60,.8),0 2px 4px #000;white-space:nowrap}
 .combar.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .bossbar{position:absolute;left:50%;top:calc(84px + var(--safe-t));transform:translateX(-50%);
-  width:min(430px,80vw);height:15px;border-radius:8px;background:rgba(6,3,10,.86);
-  border:1px solid rgba(255,120,150,.45);overflow:hidden;box-shadow:0 0 22px rgba(255,60,100,.25),0 3px 10px rgba(0,0,0,.5)}
-.bossbar i{display:block;height:100%;width:100%;background:linear-gradient(180deg,#ffa3b5,#e22c55 62%,#7d0f2b);transition:width .18s}
+  width:min(430px,80vw);height:16px;border-radius:8px;background:rgba(6,3,10,.86);
+  border:1px solid rgba(255,120,150,.45);overflow:hidden;box-shadow:0 0 22px rgba(255,60,100,.25),0 3px 10px rgba(0,0,0,.5);transition:border-color .25s,box-shadow .25s}
+.bossbar::after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:rgba(255,255,255,.55);pointer-events:none;z-index:2}
+.bossbar.rage{border-color:rgba(251,191,36,.85);box-shadow:0 0 26px rgba(251,146,60,.48),0 3px 10px rgba(0,0,0,.55)}
+.bossbar i{display:block;height:100%;width:100%;background:linear-gradient(180deg,#ffa3b5,#e22c55 62%,#7d0f2b);transition:width .18s,background .25s}
+.bossbar.rage i{background:linear-gradient(180deg,#fde68a,#f97316 58%,#b91c1c)}
 .bossbar span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:6px;
   font-size:9.5px;font-weight:900;letter-spacing:.14em;color:#fff;text-shadow:0 1px 4px #000}
 .bossbar span em{font-style:normal;font-weight:700;opacity:.75;letter-spacing:.04em}
@@ -1973,6 +1976,7 @@ const UI = {
     Codex.scanParts();
     this.codexBadge();
     try { G.best = parseFloat(localStorage.getItem('sf_best') || '0') || 0; } catch (e) {}
+    try { G.bestKills = parseInt(localStorage.getItem('sf_best_kills') || '0', 10) || 0; } catch (e) { G.bestKills = 0; }
     this.renderBest();
     if ((matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window) && $('hints')) {
       $('hints').innerHTML = '<span><b>드래그</b> 이동</span><span><b>대시</b> 완벽 회피</span><span><b>슬롯 탭</b> 무기 전환</span><span><b>별빛 제단</b> 버프</span>';
@@ -1990,7 +1994,8 @@ const UI = {
     b.classList.add('alert');
   },
   renderBest() {
-    $('bestbadge').innerHTML = '최고 기록 <b>' + fmtTime(G.best) + '</b>';
+    const bk = G.bestKills || 0;
+    $('bestbadge').innerHTML = '최고 기록 <b>' + fmtTime(G.best) + '</b> · 최다 처치 <b>' + bk + '</b>';
   },
   show(id) { $(id).classList.remove('hidden'); },
   hide(id) { $(id).classList.add('hidden'); },
@@ -2296,8 +2301,12 @@ const UI = {
     const b = $('bossbar');
     b.classList.toggle('hidden', !on);
     if (on) {
+      const rage = pct <= 0.5;
+      b.classList.toggle('rage', rage);
       $('bossfill').style.width = clamp(pct, 0, 1) * 100 + '%';
-      $('bossname').innerHTML = name + ' <em>' + Math.max(0, Math.round(pct * 100)) + '%</em>';
+      $('bossname').innerHTML = name + (rage ? ' · 격노' : '') + ' <em>' + Math.max(0, Math.round(pct * 100)) + '%</em>';
+    } else {
+      b.classList.remove('rage');
     }
   },
 
@@ -2784,14 +2793,18 @@ const UI = {
       `<div class="go-b">발견 시너지<b>${synCount}/25</b></div>` +
       `<div class="go-b">별빛 제단<b>${G.altarUses || 0}회</b></div>`;
     this.drawChart();
+    if (G.kills > (G.bestKills || 0)) {
+      G.bestKills = G.kills;
+      try { localStorage.setItem('sf_best_kills', String(G.bestKills)); } catch (e) {}
+    }
     const best = G.time > G.best;
     if (best) {
       G.best = G.time;
       try { localStorage.setItem('sf_best', String(G.best)); } catch (e) {}
-      this.renderBest();
       $('go-best').textContent = '★ 새로운 최고 기록!';
     }
     else $('go-best').textContent = '최고 기록 ' + fmtTime(G.best);
+    this.renderBest();
     $('gosub').textContent = G.kills >= 250 ? '수백의 무리를 벼려냈습니다' : G.kills >= 90 ? '심연이 당신을 기억할 것입니다' : '심연의 무리가 당신을 삼켰습니다';
     this.show('gameover');
     this.bossBar(false);
@@ -3452,6 +3465,7 @@ const Game = {
     G.combo = (G.comboT > 0 ? G.combo : 0) + 1;
     G.comboT = 2.3;
     if (G.combo > G.bestCombo) G.bestCombo = G.combo;
+    if (G.combo > 0 && G.combo % 50 === 0) UI.toast('🔥 ' + G.combo + ' 콤보 달성!');
     const isBoss = e.boss, isElite = e.elite;
     this.shakeAdd(isBoss ? 20 : isElite ? 6 : 1.5);
     if (isBoss || isElite) this.hitstop = Math.max(this.hitstop, 0.08);
@@ -6620,6 +6634,7 @@ function boot() {
       clearFx() { Game.bullets.length = 0; Game.effects.length = 0; Game.numbers.length = 0; Game.hazards.length = 0; },
       fire(i) { const sk = G.equipped.find((s) => s.idx === i); if (sk) for (const sub of sk.parts) if (sub.kind !== 'orbit') Game.fireSkill(sub); },
       spawnBoss(i) { Game.spawnBoss(i || 0); },
+      damageBoss(amt) { const b = Game.enemies.find((e) => e.boss); if (b) Game.damageEnemy(b, amt); },
       spawnAt(type, x, y, elite) { const e = Game.spawnEnemy(type, Game.px + x, Game.py + y, elite); return e.id; },
       stopSpawn() { Game.spawnT = 9999; Game.eliteT = -9999; Game.bossT = -9999; },
       spawn(type, n) { for (let i = 0; i < (n || 1); i++) Game.spawnEnemy(type, Game.px + rnd(140, -140), Game.py + rnd(140, -140), false); },
