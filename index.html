@@ -504,6 +504,14 @@ button:active{transform:scale(.97)}
   #btnDash{bottom:calc(12px + var(--safe-b));width:80px;height:80px}
 }
 
+/* v16 buffbar & gameover build */
+.buffbar{position:fixed;top:calc(env(safe-area-inset-top,0px) + 74px);left:50%;transform:translateX(-50%);display:flex;gap:5px;flex-wrap:wrap;justify-content:center;pointer-events:none;z-index:12;max-width:92vw}
+.buffchip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:rgba(16,12,28,.82);border:1px solid rgba(255,212,121,.45);color:#ffe49e;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.buffchip.haste{border-color:rgba(127,220,255,.5);color:#aee8ff}
+.buffchip.regen{border-color:rgba(134,245,168,.5);color:#aef9c4}
+.gobuild{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:8px 0 4px}
+.gobuild-chip{padding:4px 9px;border-radius:8px;font-size:11px;font-weight:800;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#e4dcff}
+.gobuild-chip.syn{border-color:rgba(255,212,121,.48);background:rgba(255,212,121,.08);color:#ffe49e}
 /* codex */
 .cdxtabs{display:flex;gap:6px;margin-bottom:8px}
 .cdxtab{flex:1;padding:6px 8px;border-radius:8px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:#b9b0d8;font-size:11.5px;font-weight:800;cursor:pointer;transition:.15s}
@@ -601,6 +609,7 @@ button:active{transform:scale(.97)}
       </div>
       <div class="xpwrap"><i id="xpfill"></i></div>
       <div class="hptext" id="hptext" style="display:none">100</div>
+      <div class="buffbar" id="buffbar"></div>
     </div>
     <div class="hud-right">
       <div class="killchip"><i>✦</i><b id="kills">0</b></div>
@@ -752,6 +761,7 @@ button:active{transform:scale(.97)}
         <div class="stat"><div class="k">콤보</div><div class="v"><span id="go-combo">0</span></div></div>
       </div>
       <div class="mvp" id="go-mvp"><span class="mk">MVP</span><span class="mn">—</span><span class="ms"></span></div>
+      <div class="gobuild" id="go-build"></div>
       <div class="go-badges" id="go-badges"></div>
       <canvas id="gochart" width="760" height="128"></canvas>
       <div class="bestline" id="go-best"></div>
@@ -2306,6 +2316,15 @@ const UI = {
     $('hptext').textContent = Math.ceil(Math.max(0, G.hp)) + ' / ' + G.maxhp;
     $('xpfill').style.width = clamp(G.xp / G.xpNext * 100, 0, 100).toFixed(1) + '%';
     $('lvlbadge').textContent = 'LV ' + G.level;
+    const bb = $('buffbar');
+    if (bb) {
+      const chips = [];
+      if (G.buff.power >= 0.5) chips.push(`<span class="buffchip">🔥 공격 +42% ${Math.ceil(G.buff.power)}s</span>`);
+      if (G.buff.haste >= 0.5) chips.push(`<span class="buffchip haste">⚡ 공속 +50% ${Math.ceil(G.buff.haste)}s</span>`);
+      if (G.buff.regen >= 0.5) chips.push(`<span class="buffchip regen">💚 재생 ${Math.ceil(G.buff.regen)}s</span>`);
+      const nextHtml = chips.join('');
+      if (bb._last !== nextHtml) { bb.innerHTML = nextHtml; bb._last = nextHtml; }
+    }
     $('timer').textContent = fmtTime(G.time);
     const bcd = $('bosscd');
     if (bcd) {
@@ -2871,6 +2890,18 @@ const UI = {
     $('go-mvp').innerHTML = `<span class="mk">MVP</span><span class="mn">${mvpName}</span><span class="ms">${totalDmg > 0 ? share + '% · ' + this.shortNum(mvpDmg) : '기록 없음'}</span>`;
     const synCount = Object.keys((Codex && Codex.data && Codex.data.recipes) || {}).length;
     if ($('btnGoCodex')) $('btnGoCodex').textContent = `📖 도감 (${synCount}/25)`;
+    if ($('go-build')) {
+      const bChips = [];
+      for (let i = 0; i < G.slotCount; i++) {
+        const sl = G.slots[i];
+        if (!sl || !sl.cores || !sl.cores.length) continue;
+        const recs = typeof matchedRecipes === 'function' ? matchedRecipes(sl) : [];
+        const syn = recs.length ? recs[0].name : null;
+        const baseName = CORES[sl.cores[0]] ? CORES[sl.cores[0]].name : '무기';
+        bChips.push(`<span class="gobuild-chip${syn ? ' syn' : ''}">${i + 1}. ${syn ? '✦ ' + syn : baseName}</span>`);
+      }
+      $('go-build').innerHTML = bChips.join('');
+    }
     if ($('go-badges')) $('go-badges').innerHTML =
       `<div class="go-b">완벽 회피<b>${G.perfect || 0}회</b></div>` +
       `<div class="go-b">발견 시너지<b>${synCount}/25</b></div>` +
@@ -3255,7 +3286,7 @@ const Game = {
 
     for (let i = this.trails.length - 1; i >= 0; i--) { this.trails[i].t -= dt; if (this.trails[i].t <= 0) this.trails.splice(i, 1); }
 
-    if (G.buff.regen > 0) { G.buff.regen -= dt; G.hp = Math.min(G.maxhp, G.hp + 3 * dt); }
+    if (G.buff.regen > 0 && G.state === 'play') { G.buff.regen -= dt; G.hp = Math.min(G.maxhp, G.hp + 3 * dt); }
 
     for (const c of World.circles) {
       const inside = Math.hypot(this.px - c.x, this.py - c.y) < c.r;
@@ -6781,6 +6812,7 @@ function boot() {
       badge() { const d = $('codexDot'); return d ? { hidden: d.classList.contains('hide'), n: d.textContent } : null; },
       spawnAltar(kind) { const al = { x: Game.px, y: Game.py, kind: kind || 'frenzy', r: 26, ph: 0 }; Game.altars.push(al); return al; },
       altarState() { return { uses: G.altarUses || 0, altars: (Game.altars || []).length, haste: +G.buff.haste.toFixed(2) }; },
+      grantBuff(k, sec) { G.buff[k] = Math.max(G.buff[k] || 0, sec); },
       setStage(st) { Game.stage = st; G.time = Math.max(G.time, STAGES[st].at + 1); return Game.stage; },
       spawnGimmick(kind) { const gm = { kind: kind || 'geyser', x: Game.px + 120, y: Game.py, t: 0, dur: 1.35, r: 92, done: false }; Game.gimmicks.push(gm); return Game.gimmicks.length; },
       gimmicksCount() { return (Game.gimmicks || []).length; }
