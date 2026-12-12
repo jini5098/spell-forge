@@ -504,6 +504,9 @@ button:active{transform:scale(.97)}
   #btnDash{bottom:calc(12px + var(--safe-b));width:80px;height:80px}
 }
 
+/* v18 dash ready glow & gameover MVP crown */
+#btnDash.ready{border-color:rgba(127,230,255,.65);box-shadow:0 0 18px rgba(127,230,255,.32)}
+.gobuild-chip.mvp{border-color:rgba(255,212,121,.75);color:#ffe8a3}
 /* v17 levelup synergy hint */
 .card .lusyn{margin-top:4px;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;color:#ffe49e;background:rgba(255,212,121,.13);border:1px solid rgba(255,212,121,.55);display:inline-block}
 /* v16 buffbar & gameover build */
@@ -2365,7 +2368,8 @@ const UI = {
     dot.classList.toggle('hide', pend <= 0);
     const cb = $('btnCraft');
     if (cb) cb.classList.toggle('hasnew', pend > 0);
-    $('dashcd').style.setProperty('--p', (clamp(1 - (Game.dashCd / Game.DASH_CD), 0, 1) * 100).toFixed(0) + '%');
+    $('dashcd').style.setProperty('--p', (clamp(Game.dashCd / Game.DASH_CD, 0, 1) * 100).toFixed(0) + '%');
+    $('btnDash').classList.toggle('ready', Game.dashCd <= 0.01);
     /* slot cooldown rings */
     const slots = $('dock').children;
     for (let i = 0; i < slots.length; i++) {
@@ -2909,13 +2913,22 @@ const UI = {
     if ($('btnGoCodex')) $('btnGoCodex').textContent = `📖 도감 (${synCount}/25)`;
     if ($('go-build')) {
       const bChips = [];
+      let mvpIdx = -1, mvpDps = -1;
+      for (let i = 0; i < G.slotCount; i++) {
+        const sl = G.slots[i];
+        if (!sl || !sl.cores || !sl.cores.length) continue;
+        const d = typeof slotDps === 'function' ? slotDps(sl) : 0;
+        if (d > mvpDps) { mvpDps = d; mvpIdx = i; }
+      }
       for (let i = 0; i < G.slotCount; i++) {
         const sl = G.slots[i];
         if (!sl || !sl.cores || !sl.cores.length) continue;
         const recs = typeof matchedRecipes === 'function' ? matchedRecipes(sl) : [];
         const syn = recs.length ? recs[0].name : null;
         const baseName = CORES[sl.cores[0]] ? CORES[sl.cores[0]].name : '무기';
-        bChips.push(`<span class="gobuild-chip${syn ? ' syn' : ''}">${i + 1}. ${syn ? '✦ ' + syn : baseName}</span>`);
+        const d = typeof slotDps === 'function' ? Math.round(slotDps(sl)) : 0;
+        const crown = i === mvpIdx ? '👑 ' : '';
+        bChips.push(`<span class="gobuild-chip${syn ? ' syn' : ''}${i === mvpIdx ? ' mvp' : ''}">${i + 1}. ${crown}${syn ? '✦ ' + syn : baseName} (${d})</span>`);
       }
       $('go-build').innerHTML = bChips.join('');
     }
