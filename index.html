@@ -504,6 +504,8 @@ button:active{transform:scale(.97)}
   #btnDash{bottom:calc(12px + var(--safe-b));width:80px;height:80px}
 }
 
+/* v17 levelup synergy hint */
+.card .lusyn{margin-top:4px;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;color:#ffe49e;background:rgba(255,212,121,.13);border:1px solid rgba(255,212,121,.55);display:inline-block}
 /* v16 buffbar & gameover build */
 .buffbar{position:fixed;top:calc(env(safe-area-inset-top,0px) + 74px);left:50%;transform:translateX(-50%);display:flex;gap:5px;flex-wrap:wrap;justify-content:center;pointer-events:none;z-index:12;max-width:92vw}
 .buffchip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:rgba(16,12,28,.82);border:1px solid rgba(255,212,121,.45);color:#ffe49e;box-shadow:0 2px 8px rgba(0,0,0,.35)}
@@ -2431,6 +2433,7 @@ const UI = {
         <div class="nm">${d.nm}</div>
         <div class="dc">${d.dc}</div>
         ${d.delta ? `<div class="delta${d.deltaDown ? ' down' : ''}">${d.delta}</div>` : ''}
+        ${d.syn ? `<div class="lusyn">✦ ${d.syn} 가능</div>` : ''}
         <span class="key">${i + 1}</span>
       </button>`;
     });
@@ -2484,7 +2487,21 @@ const UI = {
       kind: PART_TYPE_NAME[c.type] + (d.tag ? ' · ' + d.tag : ''),
       nm: d.name, dc: d.desc, glyph: d.glyph,
       c1: c.type === 'core' ? '#ffd479' : d.color, c2: c.type === 'core' ? '#ff8a3d' : '#6a58ff',
-      isNew: !owned, delta, deltaDown
+      isNew: !owned, delta, deltaDown, syn: (() => {
+        if (typeof CODEX_RECIPES === 'undefined') return '';
+        const field = c.type === 'core' ? 'cores' : c.type === 'elem' ? 'elems' : 'runes';
+        const has = (tp, k) => ownCount(tp, k) > 0 || (c.type === tp && c.key === k);
+        const rec = CODEX_RECIPES.find((r) => {
+          const rq = r.req || {};
+          const usesThis = rq[field] && rq[field].includes(c.key);
+          if (!usesThis) return false;
+          if (rq.cores && !rq.cores.every((k) => has('core', k))) return false;
+          if (rq.elems && !rq.elems.every((k) => has('elem', k))) return false;
+          if (rq.runes && !rq.runes.every((k) => has('rune', k))) return false;
+          return true;
+        });
+        return rec ? rec.name : '';
+      })()
     };
   },
   pickChoice(c) {
@@ -6813,6 +6830,7 @@ function boot() {
       spawnAltar(kind) { const al = { x: Game.px, y: Game.py, kind: kind || 'frenzy', r: 26, ph: 0 }; Game.altars.push(al); return al; },
       altarState() { return { uses: G.altarUses || 0, altars: (Game.altars || []).length, haste: +G.buff.haste.toFixed(2) }; },
       grantBuff(k, sec) { G.buff[k] = Math.max(G.buff[k] || 0, sec); },
+      levelUp() { G.level++; UI.showLevelCards(); },
       setStage(st) { Game.stage = st; G.time = Math.max(G.time, STAGES[st].at + 1); return Game.stage; },
       spawnGimmick(kind) { const gm = { kind: kind || 'geyser', x: Game.px + 120, y: Game.py, t: 0, dur: 1.35, r: 92, done: false }; Game.gimmicks.push(gm); return Game.gimmicks.length; },
       gimmicksCount() { return (Game.gimmicks || []).length; }
