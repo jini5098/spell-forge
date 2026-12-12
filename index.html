@@ -541,8 +541,15 @@ button:active{transform:scale(.97)}
   .cdx{min-height:46px;padding:6px 9px}.panel-foot .pause-note{display:none}.panel-foot .btn{white-space:nowrap;flex:none}}
 @media (max-height:420px){#btnCodexHud{bottom:calc(150px + var(--safe-b));width:46px;height:46px}}
 
+.lowhp{position:fixed;inset:0;pointer-events:none;z-index:8;opacity:0;transition:opacity .25s ease;
+  background:radial-gradient(ellipse at center,rgba(0,0,0,0) 56%,rgba(220,38,38,.34) 100%)}
+.lowhp.on{opacity:1;animation:lowHpPulse 1.3s ease-in-out infinite}
+@keyframes lowHpPulse{0%,100%{opacity:.68}50%{opacity:1}}
 /* pause */
 .pause-list{display:flex;flex-direction:column;gap:8px}
+.pause-slots{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:2px}
+.ps-chip{font-size:10px;padding:3px 7px;border-radius:7px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#e2e8f0}
+.ps-chip.act{border-color:rgba(165,180,252,.55);background:rgba(99,102,241,.18);color:#fff}
 .pause-note{font-size:10.5px;color:var(--dim);line-height:1.5;text-align:center;margin-top:2px}
 
 /* gameover */
@@ -577,6 +584,7 @@ button:active{transform:scale(.97)}
 
 <!-- ============ HUD ============ -->
 <div id="hud" class="hidden">
+  <div class="lowhp" id="lowhp"></div>
   <div class="hud-top">
     <div class="vitals">
       <div class="hprow">
@@ -715,6 +723,7 @@ button:active{transform:scale(.97)}
         <button class="btn" id="btnPauseCodex">조합 도감 보기</button>
         <button class="btn ghost" id="btnQuit">포기하고 처음으로</button>
         <div class="pause-note" id="pausestats"></div>
+        <div class="pause-slots" id="pauseslots"></div>
       </div>
     </div>
   </div>
@@ -2071,11 +2080,20 @@ const UI = {
     else if (!$('pause').classList.contains('hidden')) this.resume();
     else if (G.state === 'play') this.pause();
   },
+  renderPauseInfo() {
+    $('pausesub').textContent = fmtTime(G.time) + ' · 구역 ' + STAGES[G.stage].num;
+    const _act = G.equipped.find((sk) => sk.idx === G.activeSlot) || G.equipped[0];
+    const _syn = Object.keys((Codex && Codex.data && Codex.data.recipes) || {}).length;
+    $('pausestats').innerHTML = '처치 <b>' + G.kills + '</b> · 레벨 <b>' + G.level + '</b> · DPS <b>' + Math.round(teamDps()) + '</b><br><span style="color:#a5b4fc">활성: ' + (_act ? _act.name : '없음') + '</span> · 시너지 <b>' + _syn + '/25</b>';
+    const ps = $('pauseslots');
+    if (ps) {
+      ps.innerHTML = G.equipped.map((sk) => `<span class="ps-chip${sk.idx === G.activeSlot ? ' act' : ''}">${sk.idx + 1}. ${sk.name} (${Math.round(slotDps(G.slots[sk.idx]))})</span>`).join('');
+    }
+  },
   pause() {
     if (G.state !== 'play') return;
     G.state = 'pause';
-    $('pausesub').textContent = fmtTime(G.time) + ' · 구역 ' + STAGES[G.stage].num;
-    const _act = G.equipped.find((sk) => sk.idx === G.activeSlot) || G.equipped[0]; const _syn = Object.keys((Codex && Codex.data && Codex.data.recipes) || {}).length; $('pausestats').innerHTML = '처치 <b>' + G.kills + '</b> · 레벨 <b>' + G.level + '</b> · DPS <b>' + Math.round(teamDps()) + '</b><br><span style="color:#a5b4fc">활성: ' + (_act ? _act.name : '없음') + '</span> · 시너지 <b>' + _syn + '/25</b>';
+    this.renderPauseInfo();
     this.show('pause');
   },
   resume() { this.hide('pause'); G.state = 'play'; },
@@ -2252,6 +2270,8 @@ const UI = {
   hud() {
     const hpPct = clamp(G.hp / G.maxhp * 100, 0, 100).toFixed(1) + '%';
     $('hpfill').style.width = hpPct;
+    const lhp = $('lowhp');
+    if (lhp) lhp.classList.toggle('on', G.hp > 0 && (G.hp / G.maxhp) <= 0.30);
     $('hptext').textContent = Math.ceil(Math.max(0, G.hp)) + ' / ' + G.maxhp;
     $('xpfill').style.width = clamp(G.xp / G.xpNext * 100, 0, 100).toFixed(1) + '%';
     $('lvlbadge').textContent = 'LV ' + G.level;
@@ -2475,8 +2495,7 @@ const UI = {
     if (this._craftFromPause) {
       this._craftFromPause = false;
       G.state = 'pause';
-      if ($('pausesub')) $('pausesub').textContent = fmtTime(G.time) + ' · 구역 ' + STAGES[G.stage].num;
-      if ($('pausestats')) $('pausestats').innerHTML = '처치 <b>' + G.kills + '</b> · 레벨 <b>' + G.level + '</b> · DPS <b>' + Math.round(teamDps()) + '</b>';
+      this.renderPauseInfo();
       this.show('pause');
     }
   },
