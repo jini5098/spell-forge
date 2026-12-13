@@ -580,6 +580,21 @@ button:active{transform:scale(.97)}
 .ps-chip.act{border-color:rgba(165,180,252,.55);background:rgba(99,102,241,.18);color:#fff}
 .pause-note{font-size:10.5px;color:var(--dim);line-height:1.5;text-align:center;margin-top:2px}
 
+/* chest modal */
+.chest-panel{width:min(420px,100%);border:1px solid rgba(255,212,110,.55)!important;
+  box-shadow:0 0 42px rgba(255,190,70,.24),0 24px 60px rgba(0,0,0,.75)!important}
+.chest-hero{text-align:center;padding:8px 0 10px}
+.chest-icon{font-size:44px;line-height:1;filter:drop-shadow(0 0 18px rgba(255,210,90,.65));animation:chestPop .5s cubic-bezier(.22,1.35,.4,1)}
+@keyframes chestPop{0%{transform:scale(.45) rotate(-8deg);opacity:0}100%{transform:scale(1) rotate(0);opacity:1}}
+.chest-sub{font-size:11.5px;color:#ffe6a3;margin-top:4px;font-weight:700}
+.chest-cards{display:flex;flex-direction:column;gap:7px;margin:8px 0 4px}
+.chest-card{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;
+  border:1px solid rgba(255,215,120,.28);background:linear-gradient(120deg,rgba(70,50,18,.38),rgba(26,22,48,.75))}
+.chest-card .ci{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+  font-size:17px;background:rgba(255,215,120,.14);border:1px solid rgba(255,215,120,.35);flex-shrink:0}
+.chest-card .ct{font-size:12.5px;font-weight:900;color:#fff}
+.chest-card .cd{font-size:11px;color:#c9c2e0;margin-top:1px}
+
 /* gameover */
 .go-panel{width:min(470px,100%)}
 .go-newbest{display:table;margin:0 auto 6px;padding:4px 12px;border-radius:999px;
@@ -739,6 +754,23 @@ button:active{transform:scale(.97)}
     <div class="panel-foot">
       <span class="pause-note" style="margin:0;text-align:left">미발견 레시피는 재료 힌트만 보입니다 · 이 기기에 저장</span>
       <button class="btn gold" id="codexDone" style="margin-left:auto">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ CHEST MODAL ============ -->
+<div id="chestmodal" class="screen modal hidden">
+  <div class="panel chest-panel">
+    <div class="panel-head"><h2 id="chestTitle">✨ 보물 상자</h2><span class="sub" id="chestTag">전리품 획득</span></div>
+    <div class="panel-body">
+      <div class="chest-hero">
+        <div class="chest-icon" id="chestEmoji">🧰</div>
+        <div class="chest-sub" id="chestSub">황금빛 보상이 쏟아졌습니다!</div>
+      </div>
+      <div class="chest-cards" id="chestCards"></div>
+    </div>
+    <div class="panel-foot">
+      <button class="btn gold" id="btnChestClaim" style="width:100%">모두 받기</button>
     </div>
   </div>
 </div>
@@ -1764,6 +1796,7 @@ const G = {
   hurtDir: null,
   endless: 0, perfect: 0,
   fever: 0, feverT: 0, feverCount: 0,
+  chestCount: 0, magnetPullT: 0,
   started: false
 };
 
@@ -2010,6 +2043,7 @@ const UI = {
     $('btnPauseCodex').addEventListener('click', () => { this.hide('pause'); this.openCodex(); });
     $('codexClose').addEventListener('click', () => this.closeCodex());
     $('codexDone').addEventListener('click', () => this.closeCodex());
+    $('btnChestClaim').addEventListener('click', () => this.closeChest());
     $('btnPause').addEventListener('click', () => this.pause());
     $('craftClose').addEventListener('click', () => this.closeCraft());
     $('craftDone').addEventListener('click', () => this.closeCraft());
@@ -2172,6 +2206,28 @@ const UI = {
     else if (r === 'pause') { G.state = 'pause'; this.show('pause'); }
     else if (r === 'over') { G.state = 'over'; this.show('gameover'); }
     else if (G.state === 'codex') G.state = 'play';
+  },
+  openChest(rewards, isBoss) {
+    if (G.state !== 'play') return;
+    Snd.init();
+    G.state = 'chest';
+    G.chestCount = (G.chestCount || 0) + 1;
+    $('chestTitle').textContent = isBoss ? '👑 보스 보물 상자!' : '✨ 보물 상자!';
+    $('chestTag').textContent = isBoss ? 'BOSS REWARD' : 'ELITE REWARD';
+    $('chestEmoji').textContent = isBoss ? '👑' : '🧰';
+    $('chestSub').textContent = isBoss ? '보스 격파! 특급 전리품이 쏟아졌습니다' : '반짝이는 보상을 획득했습니다';
+    $('chestCards').innerHTML = (rewards || []).map((r) => `
+      <div class="chest-card">
+        <div class="ci">${r.icon}</div>
+        <div><div class="ct">${r.title}</div><div class="cd">${r.desc}</div></div>
+      </div>`).join('');
+    this.show('chestmodal');
+    Snd.craft();
+  },
+  closeChest() {
+    this.hide('chestmodal');
+    if (G.state === 'chest') G.state = 'play';
+    this.codexBadge();
   },
   renderCodex() {
     const body = $('cdxbody');
@@ -3694,6 +3750,8 @@ const Game = {
       const un = this.randomUnownedPart();
       if (un) this.drops.push({ x: e.x, y: e.y, type: 'part', part: un, t: 0, ph: rnd(TAU), vy: -90 });
       if (Math.random() < 0.35) this.drops.push({ x: e.x + 18, y: e.y, type: 'heal', t: 0, ph: rnd(TAU), vy: -70 });
+      if (Math.random() < 0.45) this.drops.push({ x: e.x + 26, y: e.y - 10, type: 'chest', boss: false, t: 0, ph: rnd(TAU), vy: -100 });
+      if (Math.random() < 0.40) this.drops.push({ x: e.x - 24, y: e.y + 10, type: 'magnet', t: 0, ph: rnd(TAU), vy: -85 });
       this.drops.push({ x: e.x - 18, y: e.y, type: 'life', t: 0, ph: rnd(TAU), vy: -80 });
       this.popup('정예 처치', e.x, e.y - 34, '#ffd479', true);
     }
@@ -3703,6 +3761,8 @@ const Game = {
         if (un) this.drops.push({ x: e.x + rnd(50, -50), y: e.y + rnd(50, -50), type: 'part', part: un, t: 0, ph: rnd(TAU), vy: -110 });
       }
       for (let i = 0; i < 3; i++) this.drops.push({ x: e.x + rnd(60, -60), y: e.y + rnd(50, -50), type: 'life', t: 0, ph: rnd(TAU), vy: -100 });
+      this.drops.push({ x: e.x, y: e.y, type: 'chest', boss: true, t: 0, ph: rnd(TAU), vy: -120 });
+      this.drops.push({ x: e.x + 36, y: e.y + 16, type: 'magnet', t: 0, ph: rnd(TAU), vy: -95 });
       G.hp = Math.min(G.maxhp, G.hp + Math.round(G.maxhp * 0.15));
       if (!this.altars) this.altars = [];
       if (this.altars.length < 3) {
@@ -4476,6 +4536,8 @@ const Game = {
   },
 
   updatePickups(dt) {
+    if (G.magnetPullT > 0) G.magnetPullT = Math.max(0, G.magnetPullT - dt);
+    const pullAll = G.magnetPullT > 0;
     const magR = (96 + G.level * 3.8) * (G.feverT > 0 ? 1.8 : 1);
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d0 = this.drops[i];
@@ -4493,11 +4555,13 @@ const Game = {
       g.ph += dt * 3;
       const d = Math.hypot(g.x - this.px, g.y - this.py);
       if (g.vy !== undefined) { g.y += g.vy * dt; g.x += (g.vx || 0) * dt; g.vy *= Math.pow(0.02, dt); g.vx *= Math.pow(0.02, dt); }
-      if (d < magR) {
-        const k = 1 - d / magR;
-        const sp = 240 + k * k * 900;
-        g.x += (this.px - g.x) / d * sp * dt;
-        g.y += (this.py - g.y) / d * sp * dt;
+      if (pullAll || d < magR) {
+        const k = pullAll ? 0.85 : (1 - d / magR);
+        const sp = pullAll ? 720 : (240 + k * k * 900);
+        if (d > 1) {
+          g.x += (this.px - g.x) / d * sp * dt;
+          g.y += (this.py - g.y) / d * sp * dt;
+        }
         if (k > 0.7 && Math.random() < 0.25) this.particles.push({ x: g.x, y: g.y, vx: 0, vy: -20, life: .25, max: .25, size: 2, color: '#8fe8ff', glow: true });
       }
       if (d < this.pr + 10) {
@@ -4516,6 +4580,41 @@ const Game = {
       if (dd < this.pr + 24) {
         if (d0.type === 'heal') { G.hp = Math.min(G.maxhp, G.hp + 8); this.popup('+8', this.px, this.py - 30, '#86f5a8'); Snd.gem(); }
         else if (d0.type === 'life') { G.hp = Math.min(G.maxhp, G.hp + 6); this.popup('+6', this.px, this.py - 30, '#ff9db4'); Snd.gem(); }
+        else if (d0.type === 'magnet') {
+          G.magnetPullT = 4.2;
+          this.effects.push({ type: 'ring', x: this.px, y: this.py, r: 16, max: 360, t: 0, dur: 0.7, color: '#7dd3fc', hits: new Set(), noDmg: true });
+          this.popup('🧲 자석 발동!', this.px, this.py - 46, '#7dd3fc', true);
+          UI.toast('🧲 자석 발동! 맵 전체 보석 흡수', 'cyan');
+          Snd.gem();
+        }
+        else if (d0.type === 'chest') {
+          const rewards = [];
+          const cnt = d0.boss ? 2 : 1;
+          const gotNames = [];
+          for (let k = 0; k < cnt; k++) {
+            const un = this.randomUnownedPart() || { type: 'cores', key: Object.keys(PART_SETS.cores)[0] };
+            G.parts[un.type][un.key] = (G.parts[un.type][un.key] || 0) + 1;
+            gotNames.push(PART_SETS[un.type][un.key].name);
+          }
+          rewards.push({ icon: '🧩', title: '부품 획득 · ' + gotNames.join(' + '), desc: '조합 슬롯에서 바로 새 마법을 벼릴 수 있습니다' });
+          if (G.hp >= G.maxhp - 2) {
+            G.maxhp += (d0.boss ? 8 : 4);
+            G.hp = G.maxhp;
+            rewards.push({ icon: '❤️', title: `최대 체력 +${d0.boss ? 8 : 4}`, desc: '체력이 가득 차 있어 최대 체력이 올랐습니다' });
+          } else {
+            const healAmt = Math.round(G.maxhp * (d0.boss ? 0.5 : 0.35));
+            G.hp = Math.min(G.maxhp, G.hp + healAmt);
+            rewards.push({ icon: '💚', title: `체력 +${healAmt} 회복`, desc: '전투의 상처를 즉시 치유했습니다' });
+          }
+          const xpBonus = Math.max(8, Math.round(G.xpNext * (d0.boss ? 0.45 : 0.25)));
+          G.xp += xpBonus;
+          this.gainFever(d0.boss ? 50 : 30);
+          rewards.push({ icon: '🔥', title: `보너스 XP +${xpBonus} · 피버 +${d0.boss ? 50 : 30}%`, desc: '경험치와 피버 게이지가 크게 올랐습니다' });
+          this.drops.splice(i, 1);
+          UI.openChest(rewards, !!d0.boss);
+          this.checkLevel();
+          continue;
+        }
         else if (d0.type === 'part' && d0.part) {
           G.parts[d0.part.type][d0.part.key] = (G.parts[d0.part.type][d0.part.key] || 0) + 1;
           UI.toast('부품 획득 · ' + PART_SETS[d0.part.type][d0.part.key].name + ' — 조합에서 장착', 'gold');
@@ -5111,6 +5210,29 @@ function drawGems() {
       ctx.beginPath(); ctx.arc(0, 0, 7.5, 0, TAU); ctx.fill();
       ctx.fillStyle = 'rgba(255,255,255,.9)';
       ctx.fillRect(-4.5, -1.6, 9, 3.2); ctx.fillRect(-1.6, -4.5, 3.2, 9);
+      ctx.restore();
+    } else if (d.type === 'magnet') {
+      drawGlow(d.x, d.y + bob, 36, 'rgba(100,220,255,.45)', 1);
+      ctx.save(); ctx.translate(d.x, d.y + bob);
+      const p0 = 1 + Math.sin(T * 6 + d.ph) * .1;
+      ctx.scale(p0, p0);
+      ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(0, 1, 7, Math.PI, 0, false); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-7, 1); ctx.lineTo(-7, 7); ctx.moveTo(7, 1); ctx.lineTo(7, 7); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.fillRect(-8.5, 5.5, 3, 2.5); ctx.fillRect(5.5, 5.5, 3, 2.5);
+      ctx.restore();
+    } else if (d.type === 'chest') {
+      drawGlow(d.x, d.y + bob, 46, d.boss ? 'rgba(255,215,90,.62)' : 'rgba(255,195,80,.46)', 1);
+      ctx.save(); ctx.translate(d.x, d.y + bob);
+      const p1 = 1 + Math.sin(T * 5 + d.ph) * .07;
+      ctx.scale(p1, p1);
+      ctx.fillStyle = '#8b5a2b';
+      ctx.strokeStyle = '#ffd670'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(-12, -8, 24, 17, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffd670';
+      ctx.fillRect(-12, -1, 24, 2.6);
+      ctx.fillStyle = '#fff4c2';
+      ctx.fillRect(-2.5, -3, 5, 6);
       ctx.restore();
     } else if (d.type === 'part' && d.part) {
       const def = PART_SETS[d.part.type][d.part.key];
@@ -6890,7 +7012,10 @@ function boot() {
       spawnGimmick(kind) { const gm = { kind: kind || 'geyser', x: Game.px + 120, y: Game.py, t: 0, dur: 1.35, r: 92, done: false }; Game.gimmicks.push(gm); return Game.gimmicks.length; },
       gimmicksCount() { return (Game.gimmicks || []).length; },
       feverState() { return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; },
-      addFever(n) { Game.gainFever(n || 100); return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; }
+      addFever(n) { Game.gainFever(n || 100); return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; },
+      spawnChest(isBoss) { Game.drops.push({ x: Game.px, y: Game.py, type: 'chest', boss: !!isBoss, t: 0, ph: 0 }); },
+      spawnMagnet() { Game.drops.push({ x: Game.px, y: Game.py, type: 'magnet', t: 0, ph: 0 }); },
+      chestState() { return { chestCount: G.chestCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), state: G.state }; }
     };
   }
 }
