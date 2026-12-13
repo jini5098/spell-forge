@@ -1823,6 +1823,7 @@ function resetRun() {
   G.hurtDir = null;
   G.endless = 0; G.perfect = 0;
   G.fever = 0; G.feverT = 0; G.feverCount = 0;
+  G.roastCount = 0;
   G.started = false;
   if (G.buff) { G.buff.power = 0; G.buff.haste = 0; G.buff.regen = 0; }
   rebuildSkills();
@@ -3010,6 +3011,7 @@ const UI = {
       `<div class="go-b">발견 시너지<b>${synCount}/25</b></div>` +
       `<div class="go-b">별빛 제단<b>${G.altarUses || 0}회</b></div>` +
       `<div class="go-b">피버 발동<b>${G.feverCount || 0}회</b></div>` +
+      (G.roastCount > 0 ? `<div class="go-b">통닭 섭취<b>${G.roastCount}마리</b></div>` : '') +
       (G.bossKills > 0 ? `<div class="go-b">보스 격파<b>${G.bossKills}회</b></div>` : '');
     this.drawChart();
     const newKills = G.kills > (G.bestKills || 0);
@@ -3624,11 +3626,14 @@ const Game = {
     Snd.hit();
     const rr = Math.random();
     const unowned = this.randomUnownedPart();
-    if (rr < 0.2 && unowned) {
+    if (rr < 0.18 && unowned) {
       this.drops.push({ x: p.x, y: p.y, type: 'part', part: unowned, t: 0, ph: rnd(TAU), vy: -70 });
       this.popup('부품!', p.x, p.y - 18, '#ffd479');
       Snd.coin();
-    } else if (rr < 0.38) {
+    } else if (rr < 0.30) {
+      this.drops.push({ x: p.x, y: p.y, type: 'roast', t: 0, ph: rnd(TAU), vy: -75 });
+      this.popup('🍗 통닭!', p.x, p.y - 18, '#ffd580');
+    } else if (rr < 0.44) {
       this.drops.push({ x: p.x, y: p.y, type: Math.random() < .5 ? 'heal' : 'life', t: 0, ph: rnd(TAU), vy: -60 });
     } else {
       this.gems.push({ x: p.x, y: p.y, v: 3, t: 0, vx: rnd(60, -60), vy: rnd(-40, -120), ph: rnd(TAU) });
@@ -4578,7 +4583,16 @@ const Game = {
       if (d0.vy !== undefined) { d0.y += d0.vy * dt; d0.vy *= Math.pow(0.02, dt); }
       const dd = Math.hypot(d0.x - this.px, d0.y - this.py);
       if (dd < this.pr + 24) {
-        if (d0.type === 'heal') { G.hp = Math.min(G.maxhp, G.hp + 8); this.popup('+8', this.px, this.py - 30, '#86f5a8'); Snd.gem(); }
+        if (d0.type === 'roast') {
+          const heal = Math.round(G.maxhp * 0.45);
+          G.hp = Math.min(G.maxhp, G.hp + heal);
+          G.roastCount = (G.roastCount || 0) + 1;
+          this.popup(`🍗 +${heal}`, this.px, this.py - 34, '#ffd580', true);
+          UI.toast(`🍗 바삭한 통닭! 체력 +${heal} 회복`, 'gold');
+          this.particles.push({ x: this.px, y: this.py, vx: 0, vy: -30, life: .45, max: .45, size: 5, color: '#f59e0b', glow: true });
+          Snd.coin();
+        }
+        else if (d0.type === 'heal') { G.hp = Math.min(G.maxhp, G.hp + 8); this.popup('+8', this.px, this.py - 30, '#86f5a8'); Snd.gem(); }
         else if (d0.type === 'life') { G.hp = Math.min(G.maxhp, G.hp + 6); this.popup('+6', this.px, this.py - 30, '#ff9db4'); Snd.gem(); }
         else if (d0.type === 'magnet') {
           G.magnetPullT = 4.2;
@@ -5202,6 +5216,25 @@ function drawGems() {
       ctx.beginPath(); ctx.ellipse(-3.4, -4.2, 2.2, 3, -.5, 0, TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(255,220,230,.9)'; ctx.lineWidth = 1;
       ctx.stroke();
+      ctx.restore();
+    } else if (d.type === 'roast') {
+      drawGlow(d.x, d.y + bob, 38, 'rgba(255,185,80,.48)', 1);
+      ctx.save(); ctx.translate(d.x, d.y + bob);
+      const pR = 1 + Math.sin(T * 5 + d.ph) * .08;
+      ctx.scale(pR, pR);
+      ctx.rotate(Math.sin(T * 2 + d.ph) * 0.15);
+      // bone
+      ctx.fillStyle = '#fef3c7'; ctx.strokeStyle = '#d97706'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.roundRect(-13, -2, 8, 4, 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(-13, -3, 2.5, 0, TAU); ctx.arc(-13, 3, 2.5, 0, TAU); ctx.fill(); ctx.stroke();
+      // meat
+      const gMeat = ctx.createRadialGradient(2, -1, 2, 0, 0, 11);
+      gMeat.addColorStop(0, '#fbbf24'); gMeat.addColorStop(0.65, '#d97706'); gMeat.addColorStop(1, '#92400e');
+      ctx.fillStyle = gMeat; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(2, 0, 10, 7.5, 0.1, 0, TAU); ctx.fill(); ctx.stroke();
+      // highlight
+      ctx.fillStyle = 'rgba(255,255,255,.65)';
+      ctx.beginPath(); ctx.ellipse(0, -3, 5, 2.2, -0.2, 0, TAU); ctx.fill();
       ctx.restore();
     } else if (d.type === 'heal') {
       drawGlow(d.x, d.y + bob, 28, 'rgba(255,90,120,.32)', 1);
@@ -7015,7 +7048,10 @@ function boot() {
       addFever(n) { Game.gainFever(n || 100); return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; },
       spawnChest(isBoss) { Game.drops.push({ x: Game.px, y: Game.py, type: 'chest', boss: !!isBoss, t: 0, ph: 0 }); },
       spawnMagnet() { Game.drops.push({ x: Game.px, y: Game.py, type: 'magnet', t: 0, ph: 0 }); },
-      chestState() { return { chestCount: G.chestCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), state: G.state }; }
+      spawnRoast() { Game.drops.push({ x: Game.px, y: Game.py, type: 'roast', t: 0, ph: 0 }); },
+      setHp(n) { G.hp = n; return G.hp; },
+      killPlayer() { G.hp = 0; Game.die(); },
+      chestState() { return { chestCount: G.chestCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
     };
   }
 }
