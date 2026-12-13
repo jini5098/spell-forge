@@ -1797,7 +1797,7 @@ const G = {
   endless: 0, perfect: 0,
   fever: 0, feverT: 0, feverCount: 0,
   chestCount: 0, magnetPullT: 0,
-  freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0,
+  freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0,
   started: false
 };
 
@@ -1825,7 +1825,7 @@ function resetRun() {
   G.endless = 0; G.perfect = 0;
   G.fever = 0; G.feverT = 0; G.feverCount = 0;
   G.roastCount = 0;
-  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0;
+  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0;
   G.started = false;
   if (G.buff) { G.buff.power = 0; G.buff.haste = 0; G.buff.regen = 0; }
   rebuildSkills();
@@ -3016,6 +3016,7 @@ const UI = {
       (G.roastCount > 0 ? `<div class="go-b">통닭 섭취<b>${G.roastCount}마리</b></div>` : '') +
       (G.rosaryCount > 0 ? `<div class="go-b">성광 소탕<b>${G.rosaryCount}회</b></div>` : '') +
       (G.freezeCount > 0 ? `<div class="go-b">시간 정지<b>${G.freezeCount}회</b></div>` : '') +
+      (G.critHits > 0 ? `<div class="go-b">치명타<b>${G.critHits}회</b></div>` : '') +
       (G.bossKills > 0 ? `<div class="go-b">보스 격파<b>${G.bossKills}회</b></div>` : '');
     this.drawChart();
     const newKills = G.kills > (G.bestKills || 0);
@@ -3693,8 +3694,13 @@ const Game = {
         val: Math.round(amt), crit, color: opts.color || '#fff' });
     }
     if (crit) {
+      G.critHits = (G.critHits || 0) + 1;
       Snd.crit();
       this.effects.push({ type: 'hitring', x: e.x, y: e.y, r: e.r * 1.5, t: 0, dur: 0.22, color: '#fff2c0' });
+      for (let i = 0; i < 4; i++) {
+        const a = rnd(TAU), sp = rnd(160, 70);
+        this.particles.push({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: .28, max: .28, size: rnd(4.2, 2), color: '#fde047', glow: true });
+      }
       this.shakeAdd(1.2);
     }
     if (opts.color) {
@@ -3729,8 +3735,14 @@ const Game = {
     G.combo = (G.comboT > 0 ? G.combo : 0) + 1;
     G.comboT = 2.3;
     if (G.combo > G.bestCombo) G.bestCombo = G.combo;
-    if (G.combo > 0 && G.combo % 50 === 0) UI.toast('🔥 ' + G.combo + ' 콤보 달성!');
+    if (G.combo > 0 && G.combo % 50 === 0) {
+      this.gainFever(20);
+      this.effects.push({ type: 'hitring', x: this.px, y: this.py, r: 120, t: 0, dur: 0.4, color: '#fde047' });
+      this.popup('🔥 ' + G.combo + ' 콤보!', this.px, this.py - 48, '#fde047', true);
+      UI.toast('🔥 ' + G.combo + ' 콤보 돌파! (피버 +20%)', 'gold');
+    }
     const isBoss = e.boss, isElite = e.elite;
+    if (isElite && !isBoss) this.popup('👑 정예 처치!', e.x, e.y - 34, '#fde047', true);
     this.shakeAdd(isBoss ? 20 : isElite ? 6 : 1.5);
     if (isBoss || isElite) this.hitstop = Math.max(this.hitstop, 0.08);
     Snd.hit();
@@ -7124,7 +7136,9 @@ function boot() {
       spawnFreeze() { Game.drops.push({ x: Game.px, y: Game.py, type: 'freeze', t: 0, ph: 0 }); },
       setHp(n) { G.hp = n; return G.hp; },
       killPlayer() { G.hp = 0; Game.die(); },
-      chestState() { return { chestCount: G.chestCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
+      hitCritDemo() { if (Game.enemies[0]) { Game.damageEnemy(Game.enemies[0], 35, { crit: true, color: '#fde047' }); return true; } return false; },
+      triggerCombo50() { G.combo = 49; G.comboT = 2.3; if (Game.enemies[0]) { Game.killEnemy(Game.enemies[0]); return true; } return false; },
+      chestState() { return { chestCount: G.chestCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), critHits: G.critHits || 0, combo: G.combo || 0, fever: Math.round(G.fever || 0), enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
     };
   }
 }
