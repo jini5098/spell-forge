@@ -1801,7 +1801,7 @@ const G = {
   endless: 0, perfect: 0,
   fever: 0, feverT: 0, feverCount: 0,
   chestCount: 0, magnetPullT: 0,
-  freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0, swarmCount: 0,
+  freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0, swarmCount: 0, rubyCount: 0,
   started: false
 };
 
@@ -1829,7 +1829,7 @@ function resetRun() {
   G.endless = 0; G.perfect = 0;
   G.fever = 0; G.feverT = 0; G.feverCount = 0;
   G.roastCount = 0;
-  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0;
+  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0;
   G.started = false;
   if (G.buff) { G.buff.power = 0; G.buff.haste = 0; G.buff.regen = 0; }
   rebuildSkills();
@@ -3022,6 +3022,7 @@ const UI = {
       (G.freezeCount > 0 ? `<div class="go-b">시간 정지<b>${G.freezeCount}회</b></div>` : '') +
       (G.critHits > 0 ? `<div class="go-b">치명타<b>${G.critHits}회</b></div>` : '') +
       (G.swarmCount > 0 ? `<div class="go-b">포위 웨이브<b>${G.swarmCount}회</b></div>` : '') +
+      (G.rubyCount > 0 ? `<div class="go-b">루비 보석<b>${G.rubyCount}개</b></div>` : '') +
       (G.bossKills > 0 ? `<div class="go-b">보스 격파<b>${G.bossKills}회</b></div>` : '');
     this.drawChart();
     const newKills = G.kills > (G.bestKills || 0);
@@ -3750,7 +3751,9 @@ const Game = {
     if (isElite && !isBoss) this.popup('👑 정예 처치!', e.x, e.y - 34, '#fde047', true);
     this.shakeAdd(isBoss ? 20 : isElite ? 6 : 1.5);
     if (isBoss || isElite) this.hitstop = Math.max(this.hitstop, 0.08);
+    if (isBoss) this.slowT = Math.max(this.slowT, 0.42);
     Snd.hit();
+    this.effects.push({ type: 'flashpop', x: e.x, y: e.y, t: 0, dur: isBoss ? 0.42 : 0.18, r: e.r * (isBoss ? 1.8 : 1.15) });
     const n = isBoss ? 60 : isElite ? 26 : 10;
     for (let i = 0; i < n; i++) {
       const a = rnd(TAU), sp = rnd(isBoss ? 400 : 190, 40);
@@ -4605,6 +4608,7 @@ const Game = {
       }
       if (d < this.pr + 10) {
         G.xp += g.v;
+        if (g.v >= 15) G.rubyCount = (G.rubyCount || 0) + 1;
         this.gems.splice(i, 1);
         const nowMs = performance.now();
         this._gemStreak = (this._lastGemAt && (nowMs - this._lastGemAt) < 260) ? Math.min(12, (this._gemStreak || 0) + 1) : 0;
@@ -6754,6 +6758,13 @@ function drawEffects() {
         ctx.stroke();
       }
       ctx.restore();
+    } else if (e.type === 'flashpop') {
+      const q = clamp(e.t / e.dur, 0, 1);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(255,250,235,${(1 - q) * 0.72})`;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r * (0.7 + q * 0.65), 0, TAU); ctx.fill();
+      ctx.restore();
     } else if (e.type === 'killring') {
       const q = clamp(e.t / e.dur, 0, 1);
       ctx.save();
@@ -7181,7 +7192,7 @@ function boot() {
       triggerSwarm() { Game.spawnSwarmRing(20, 'bat'); return Game.enemies.length; },
       spawnRubyGem() { Game.gems.push({ x: Game.px + 65, y: Game.py, v: 20, t: 0, vx: 0, vy: 0, ph: 0 }); return Game.gems.length; },
       gemStreak() { return Game._gemStreak || 0; },
-      chestState() { return { chestCount: G.chestCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), critHits: G.critHits || 0, swarmCount: G.swarmCount || 0, combo: G.combo || 0, fever: Math.round(G.fever || 0), xp: G.xp, gems: Game.gems.length, enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
+      chestState() { return { chestCount: G.chestCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), critHits: G.critHits || 0, swarmCount: G.swarmCount || 0, rubyCount: G.rubyCount || 0, combo: G.combo || 0, fever: Math.round(G.fever || 0), xp: G.xp, gems: Game.gems.length, enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
     };
   }
 }
