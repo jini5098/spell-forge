@@ -98,6 +98,13 @@ button:active{transform:scale(.97)}
 .xpwrap{position:relative;height:8px;border-radius:5px;background:rgba(6,4,12,.8);border:1px solid rgba(255,255,255,.1);overflow:hidden}
 .xpwrap i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#39cdf5,#7d8dff 55%,#d68bff);
   box-shadow:0 0 12px rgba(110,180,255,.8);transition:width .12s}
+.feverrow{display:flex;align-items:center;gap:5px}
+.feverbar{position:relative;flex:1;height:5px;border-radius:4px;background:rgba(6,4,12,.8);border:1px solid rgba(255,255,255,.09);overflow:hidden}
+.feverbar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#fbbf24 55%,#fde68a);transition:width .14s}
+.feverrow.on .feverbar{border-color:rgba(251,191,36,.8);box-shadow:0 0 10px rgba(251,191,36,.45)}
+.feverrow.on .feverbar i{background:linear-gradient(90deg,#fb7185,#f97316 45%,#fde047)}
+.fevertxt{font-size:9px;font-weight:900;color:#fcd34d;letter-spacing:.04em;white-space:nowrap;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000}
+.feverrow.on .fevertxt{color:#fff3b0}
 .lvlbadge{display:inline-flex;align-items:center;gap:3px;height:15px;padding:0 5px;flex:none;font-size:9px;border-radius:6px;
   font-size:9.5px;font-weight:900;letter-spacing:.06em;color:#08121c;background:linear-gradient(180deg,#dff5ff,#8ed8ff 60%,#4fa8dd);
   box-shadow:0 0 12px rgba(110,210,255,.45);font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -613,6 +620,7 @@ button:active{transform:scale(.97)}
         <span class="lvlbadge" id="lvlbadge">LV 1</span>
       </div>
       <div class="xpwrap"><i id="xpfill"></i></div>
+      <div class="feverrow" id="feverrow"><div class="feverbar"><i id="feverfill"></i></div><span class="fevertxt" id="fevertxt">🔥 0%</span></div>
       <div class="hptext" id="hptext" style="display:none">100</div>
       <div class="buffbar" id="buffbar"></div>
     </div>
@@ -1755,6 +1763,7 @@ const G = {
   buff: { power: 0, haste: 0, regen: 0 },
   hurtDir: null,
   endless: 0, perfect: 0,
+  fever: 0, feverT: 0, feverCount: 0,
   started: false
 };
 
@@ -1780,6 +1789,7 @@ function resetRun() {
   G.stage = 0;
   G.hurtDir = null;
   G.endless = 0; G.perfect = 0;
+  G.fever = 0; G.feverT = 0; G.feverCount = 0;
   G.started = false;
   if (G.buff) { G.buff.power = 0; G.buff.haste = 0; G.buff.regen = 0; }
   rebuildSkills();
@@ -2321,6 +2331,13 @@ const UI = {
     $('hptext').textContent = Math.ceil(Math.max(0, G.hp)) + ' / ' + G.maxhp;
     $('xpfill').style.width = clamp(G.xp / G.xpNext * 100, 0, 100).toFixed(1) + '%';
     $('lvlbadge').textContent = 'LV ' + G.level;
+    const fr = $('feverrow');
+    if (fr) {
+      const fon = G.feverT > 0;
+      fr.classList.toggle('on', fon);
+      $('feverfill').style.width = (fon ? clamp(G.feverT / 8 * 100, 0, 100) : clamp(G.fever || 0, 0, 100)).toFixed(1) + '%';
+      $('fevertxt').textContent = fon ? '🔥 ' + Math.ceil(G.feverT) + 's' : '🔥 ' + Math.floor(G.fever || 0) + '%';
+    }
     const bb = $('buffbar');
     if (bb) {
       const chips = [];
@@ -2936,6 +2953,7 @@ const UI = {
       `<div class="go-b">완벽 회피<b>${G.perfect || 0}회</b></div>` +
       `<div class="go-b">발견 시너지<b>${synCount}/25</b></div>` +
       `<div class="go-b">별빛 제단<b>${G.altarUses || 0}회</b></div>` +
+      `<div class="go-b">피버 발동<b>${G.feverCount || 0}회</b></div>` +
       (G.bossKills > 0 ? `<div class="go-b">보스 격파<b>${G.bossKills}회</b></div>` : '');
     this.drawChart();
     const newKills = G.kills > (G.bestKills || 0);
@@ -3218,7 +3236,7 @@ const Game = {
   /* ---------- player ---------- */
   updatePlayer(dt) {
     const v = Input.vector();
-    let spd = 205 * G.moveMul;
+    let spd = 205 * G.moveMul * (G.feverT > 0 ? 1.15 : 1);
     if (this.playerSlow > 0) { this.playerSlow -= dt; spd *= 0.62; }
     if (this.dashT > 0) {
       this.dashT -= dt;
@@ -3294,6 +3312,7 @@ const Game = {
         this.dashCd = 0;
         this.invuln = Math.max(this.invuln, 0.4);
         G.perfect = (G.perfect || 0) + 1;
+        this.gainFever(25);
         this.popup('완벽 회피', this.px, this.py - 48, '#9fe8ff', true);
         UI.toast('완벽 회피 · 대시 즉시 회복', 'cyan');
         this.slowmo(0.16, 0.35);
@@ -3613,10 +3632,29 @@ const Game = {
     if (e.hp <= 0) this.killEnemy(e);
   },
 
+  gainFever(amt) {
+    if (G.state !== 'play' || G.feverT > 0) return;
+    G.fever = Math.min(100, (G.fever || 0) + amt);
+    if (G.fever >= 100) {
+      G.feverT = 8.0;
+      G.feverCount = (G.feverCount || 0) + 1;
+      this.shakeAdd(5);
+      this.effects.push({ type: 'hitring', x: this.px, y: this.py, r: 95, t: 0, dur: 0.45, color: '#fbbf24' });
+      for (let i = 0; i < 18; i++) {
+        const a = rnd(TAU);
+        this.particles.push({ x: this.px, y: this.py, vx: Math.cos(a) * rnd(240, 70), vy: Math.sin(a) * rnd(240, 70),
+          life: rnd(.55, .25), max: .55, size: rnd(5, 2), color: i % 2 ? '#fde68a' : '#f97316', glow: true });
+      }
+      Snd.tone(520, .14, 'triangle', .06, 980);
+      UI.toast('🔥 피버 모드! 공속 +25% · 이속 +15% · 자석 UP', 'gold');
+    }
+  },
+
   killEnemy(e) {
     if (e.dead) return;
     e.dead = true;
     G.kills++;
+    this.gainFever(e.boss ? 30 : e.elite ? 15 : 4);
     G.combo = (G.comboT > 0 ? G.combo : 0) + 1;
     G.comboT = 2.3;
     if (G.combo > G.bestCombo) G.bestCombo = G.combo;
@@ -3898,7 +3936,7 @@ const Game = {
       for (const sub of sk.parts) {
         if (sub.kind !== 'orbit') continue;
       Codex.noteSkill(sub);
-      sub.angle += sub.spd * dt * (G.buff.haste > 0 ? 1.5 : 1);
+      sub.angle += sub.spd * dt * (G.buff.haste > 0 ? 1.5 : 1) * (G.feverT > 0 ? 1.25 : 1);
       const R = sub.radius * 0.5;
       for (let i = 0; i < sub.count; i++) {
         const a = sub.angle + (i / sub.count) * TAU;
@@ -4438,7 +4476,7 @@ const Game = {
   },
 
   updatePickups(dt) {
-    const magR = 96 + G.level * 3.8;
+    const magR = (96 + G.level * 3.8) * (G.feverT > 0 ? 1.8 : 1);
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d0 = this.drops[i];
       if (d0.type !== 'life') continue;
@@ -4619,6 +4657,10 @@ const Game = {
       G.buff.power = Math.max(0, G.buff.power - dt);
       G.buff.haste = Math.max(0, G.buff.haste - dt);
       G.buff.regen = Math.max(0, G.buff.regen - dt);
+      if (G.feverT > 0) {
+        G.feverT = Math.max(0, G.feverT - dt);
+        if (G.feverT === 0) G.fever = 0;
+      }
       if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) G.combo = 0; }
       this.secT += dt;
       if (this.secT >= 1) {
@@ -4636,7 +4678,7 @@ const Game = {
         if (sk.idx !== G.activeSlot) continue;
         for (const sub of sk.parts) {
           if (sub.kind === 'orbit') continue;
-          sub.timer -= dt * (G.buff.haste > 0 ? 1.55 : 1);
+          sub.timer -= dt * (G.buff.haste > 0 ? 1.55 : 1) * (G.feverT > 0 ? 1.25 : 1);
           if (sub.timer <= 0) { sub.timer += sub.cd; this.fireSkill(sub); }
         }
       }
@@ -6846,7 +6888,9 @@ function boot() {
       levelUp() { G.level++; UI.showLevelCards(); },
       setStage(st) { Game.stage = st; G.time = Math.max(G.time, STAGES[st].at + 1); return Game.stage; },
       spawnGimmick(kind) { const gm = { kind: kind || 'geyser', x: Game.px + 120, y: Game.py, t: 0, dur: 1.35, r: 92, done: false }; Game.gimmicks.push(gm); return Game.gimmicks.length; },
-      gimmicksCount() { return (Game.gimmicks || []).length; }
+      gimmicksCount() { return (Game.gimmicks || []).length; },
+      feverState() { return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; },
+      addFever(n) { Game.gainFever(n || 100); return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; }
     };
   }
 }
