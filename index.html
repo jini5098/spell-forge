@@ -1801,7 +1801,7 @@ const G = {
   endless: 0, perfect: 0,
   fever: 0, feverT: 0, feverCount: 0,
   chestCount: 0, magnetPullT: 0,
-  freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0, swarmCount: 0, rubyCount: 0,
+  freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0, swarmCount: 0, rubyCount: 0, milestoneCount: 0, pincerCount: 0,
   started: false
 };
 
@@ -1829,7 +1829,7 @@ function resetRun() {
   G.endless = 0; G.perfect = 0;
   G.fever = 0; G.feverT = 0; G.feverCount = 0;
   G.roastCount = 0;
-  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0;
+  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0;
   G.started = false;
   if (G.buff) { G.buff.power = 0; G.buff.haste = 0; G.buff.regen = 0; }
   rebuildSkills();
@@ -3023,6 +3023,8 @@ const UI = {
       (G.critHits > 0 ? `<div class="go-b">치명타<b>${G.critHits}회</b></div>` : '') +
       (G.swarmCount > 0 ? `<div class="go-b">포위 웨이브<b>${G.swarmCount}회</b></div>` : '') +
       (G.rubyCount > 0 ? `<div class="go-b">루비 보석<b>${G.rubyCount}개</b></div>` : '') +
+      (G.milestoneCount > 0 ? `<div class="go-b">킬 마일스톤<b>${G.milestoneCount}회</b></div>` : '') +
+      (G.pincerCount > 0 ? `<div class="go-b">협공 러시<b>${G.pincerCount}회</b></div>` : '') +
       (G.bossKills > 0 ? `<div class="go-b">보스 격파<b>${G.bossKills}회</b></div>` : '');
     this.drawChart();
     const newKills = G.kills > (G.bestKills || 0);
@@ -3177,7 +3179,7 @@ const Game = {
   enemies: [], bullets: [], ebullets: [], gems: [], drops: [], effects: [],
   particles: [], numbers: [], hazards: [], trails: [], decals: [],
   cam: { x: 0, y: 0 }, shake: 0, hitstop: 0, flash: 0, uid: 1,
-  spawnT: 0, waveT: 0, bossT: 0, eliteT: 0, hazardT: 0, secT: 0,
+  spawnT: 0, waveT: 0, pincerT: 0, bossT: 0, eliteT: 0, hazardT: 0, secT: 0,
   auraColor: '#a9e7ff',
   fps: 60, frames: 0, fpsT: 0,
   dmgBuff: 1, stage: 0, slowT: 0, slowScale: 0.3, playerSlow: 0,
@@ -3193,7 +3195,7 @@ const Game = {
     this.trails.length = 0; this.decals.length = 0;
     this.cam.x = this.px; this.cam.y = this.py;
     this.shake = 0; this.hitstop = 0; this.flash = 0;
-    this.spawnT = 0; this.waveT = 0; this.bossT = 0; this.eliteT = 0; this.hazardT = 4; this.secT = 0;
+    this.spawnT = 0; this.waveT = 0; this.pincerT = 0; this.bossT = 0; this.eliteT = 0; this.hazardT = 4; this.secT = 0;
     this.uid = 1; this.slowT = 0; this.playerSlow = 0; this.stage = 0;
     G.endless = 0; G.endlessT = 0; G.endlessBossT = 0; G.endlessBossLv = 0;
     UI._endlessShown = 0;
@@ -3737,6 +3739,26 @@ const Game = {
     if (e.dead) return;
     e.dead = true;
     G.kills++;
+    if (G.kills === 100 || G.kills === 250 || (G.kills >= 500 && G.kills % 500 === 0)) {
+      G.milestoneCount = (G.milestoneCount || 0) + 1;
+      G.buff.haste = Math.max(G.buff.haste || 0, 6);
+      G.buff.power = Math.max(G.buff.power || 0, 6);
+      for (const oe of this.enemies) {
+        if (oe.dead) continue;
+        const dx = oe.x - this.px, dy = oe.y - this.py;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d < 240) {
+          const push = (1 - d / 240) * (oe.boss ? 28 : 85);
+          oe.x = clamp(oe.x + (dx / d) * push, 40, MAP - 40);
+          oe.y = clamp(oe.y + (dy / d) * push, 40, MAP - 40);
+        }
+      }
+      this.effects.push({ type: 'hitring', x: this.px, y: this.py, r: 240, t: 0, dur: 0.48, color: '#fde047' });
+      this.popup('⚡ ' + G.kills + ' KILL!', this.px, this.py - 56, '#fde047', true);
+      UI.toast('⚡ ' + G.kills + ' 처치 달성! 충격파 + 6초 광란', 'gold');
+      Snd.tone(660, .14, 'triangle', .07, 1180);
+      this.shakeAdd(6);
+    }
     this.gainFever(e.boss ? 30 : e.elite ? 15 : 4);
     G.combo = (G.comboT > 0 ? G.combo : 0) + 1;
     G.comboT = 2.3;
@@ -4744,12 +4766,39 @@ const Game = {
     this.shakeAdd(4);
   },
 
+  spawnPincerWave(total) {
+    const n = Math.max(8, total || 20);
+    const half = Math.floor(n / 2);
+    const spanX = Math.max(VIEW_W, 560) * 0.55 + 50;
+    const kind = G.time > 120 ? 'skull' : 'bat';
+    for (let side = -1; side <= 1; side += 2) {
+      for (let i = 0; i < half; i++) {
+        const yOff = (i - (half - 1) / 2) * 34 + rnd(8, -8);
+        const x = clamp(this.px + side * (spanX + rnd(24, 0)), 70, MAP - 70);
+        const y = clamp(this.py + yOff, 70, MAP - 70);
+        this.spawnEnemy(kind, x, y, false);
+        const e = this.enemies[this.enemies.length - 1];
+        if (e) { e.hp *= 0.8; e.maxhp *= 0.8; e.swarm = true; }
+      }
+    }
+    G.pincerCount = (G.pincerCount || 0) + 1;
+    this.effects.push({ type: 'hitring', x: this.px, y: this.py, r: 160, t: 0, dur: 0.45, color: '#f97316' });
+    this.popup('⚔️ 협공 러시!', this.px, this.py - 54, '#fdba74', true);
+    UI.toast('⚔️ 양면에서 적 무리가 몰려옵니다!', 'red');
+    this.shakeAdd(4);
+  },
+
   /* ---------- spawner ---------- */
   updateSpawner(dt) {
     this.waveT += dt;
     if (this.waveT >= 50 && G.time > 40) {
       this.waveT = 0;
       this.spawnSwarmRing();
+    }
+    this.pincerT += dt;
+    if (this.pincerT >= 75 && G.time > 65) {
+      this.pincerT = 0;
+      this.spawnPincerWave();
     }
     this.spawnT -= dt;
     const cap = Math.min(210, 26 + G.level * 11 + Math.floor(G.time / 26) * 4);
@@ -7190,9 +7239,11 @@ function boot() {
       hitCritDemo() { if (Game.enemies[0]) { Game.damageEnemy(Game.enemies[0], 35, { crit: true, color: '#fde047' }); return true; } return false; },
       triggerCombo50() { G.combo = 49; G.comboT = 2.3; if (Game.enemies[0]) { Game.killEnemy(Game.enemies[0]); return true; } return false; },
       triggerSwarm() { Game.spawnSwarmRing(20, 'bat'); return Game.enemies.length; },
+      triggerPincer() { Game.spawnPincerWave(16); return Game.enemies.length; },
+      triggerKillMilestone() { G.kills = 99; if (!Game.enemies[0]) Game.spawnEnemy('slime', Game.px + 60, Game.py, false); Game.killEnemy(Game.enemies[0]); return { kills: G.kills, milestoneCount: G.milestoneCount, haste: G.buff.haste }; },
       spawnRubyGem() { Game.gems.push({ x: Game.px + 65, y: Game.py, v: 20, t: 0, vx: 0, vy: 0, ph: 0 }); return Game.gems.length; },
       gemStreak() { return Game._gemStreak || 0; },
-      chestState() { return { chestCount: G.chestCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), critHits: G.critHits || 0, swarmCount: G.swarmCount || 0, rubyCount: G.rubyCount || 0, combo: G.combo || 0, fever: Math.round(G.fever || 0), xp: G.xp, gems: Game.gems.length, enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
+      chestState() { return { chestCount: G.chestCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), critHits: G.critHits || 0, swarmCount: G.swarmCount || 0, rubyCount: G.rubyCount || 0, milestoneCount: G.milestoneCount || 0, pincerCount: G.pincerCount || 0, haste: +(G.buff.haste || 0).toFixed(2), combo: G.combo || 0, fever: Math.round(G.fever || 0), xp: G.xp, gems: Game.gems.length, enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
     };
   }
 }
