@@ -1801,7 +1801,7 @@ const G = {
   endless: 0, perfect: 0,
   fever: 0, feverT: 0, feverCount: 0,
   chestCount: 0, magnetPullT: 0,
-  freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0, swarmCount: 0, rubyCount: 0, milestoneCount: 0, pincerCount: 0, jackpotCount: 0,
+  freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0, swarmCount: 0, rubyCount: 0, milestoneCount: 0, pincerCount: 0, jackpotCount: 0, stampedeCount: 0, counterNovaCount: 0,
   started: false
 };
 
@@ -1829,7 +1829,7 @@ function resetRun() {
   G.endless = 0; G.perfect = 0;
   G.fever = 0; G.feverT = 0; G.feverCount = 0;
   G.roastCount = 0;
-  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0; G.jackpotCount = 0;
+  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0; G.jackpotCount = 0; G.stampedeCount = 0; G.counterNovaCount = 0;
   G.started = false;
   if (G.buff) { G.buff.power = 0; G.buff.haste = 0; G.buff.regen = 0; }
   rebuildSkills();
@@ -3020,8 +3020,12 @@ const UI = {
       }
       $('go-build').innerHTML = bChips.join('');
     }
+    const rankScore = (G.time || 0) * 1.1 + (G.kills || 0) * 0.45 + (G.level || 1) * 12 + (G.bossKills || 0) * 45 + (G.perfect || 0) * 18;
+    const rankGrade = rankScore >= 520 ? 'S' : rankScore >= 290 ? 'A' : rankScore >= 140 ? 'B' : 'C';
     if ($('go-badges')) $('go-badges').innerHTML =
+      `<div class="go-b">런 등급<b>${rankGrade} 랭크</b></div>` +
       `<div class="go-b">완벽 회피<b>${G.perfect || 0}회</b></div>` +
+      (G.counterNovaCount > 0 ? `<div class="go-b">회피 반격<b>${G.counterNovaCount}회</b></div>` : '') +
       `<div class="go-b">발견 시너지<b>${synCount}/25</b></div>` +
       `<div class="go-b">별빛 제단<b>${G.altarUses || 0}회</b></div>` +
       `<div class="go-b">피버 발동<b>${G.feverCount || 0}회</b></div>` +
@@ -3033,6 +3037,7 @@ const UI = {
       (G.rubyCount > 0 ? `<div class="go-b">루비 보석<b>${G.rubyCount}개</b></div>` : '') +
       (G.milestoneCount > 0 ? `<div class="go-b">킬 마일스톤<b>${G.milestoneCount}회</b></div>` : '') +
       (G.pincerCount > 0 ? `<div class="go-b">협공 러시<b>${G.pincerCount}회</b></div>` : '') +
+      (G.stampedeCount > 0 ? `<div class="go-b">박쥐 대군<b>${G.stampedeCount}회</b></div>` : '') +
       (G.jackpotCount > 0 ? `<div class="go-b">잭팟 상자<b>${G.jackpotCount}회</b></div>` : '') +
       (G.bossKills > 0 ? `<div class="go-b">보스 격파<b>${G.bossKills}회</b></div>` : '');
     this.drawChart();
@@ -3204,7 +3209,7 @@ const Game = {
     this.trails.length = 0; this.decals.length = 0;
     this.cam.x = this.px; this.cam.y = this.py;
     this.shake = 0; this.hitstop = 0; this.flash = 0;
-    this.spawnT = 0; this.waveT = 0; this.pincerT = 0; this.bossT = 0; this.eliteT = 0; this.hazardT = 4; this.secT = 0;
+    this.spawnT = 0; this.waveT = 0; this.pincerT = 0; this.stampedeT = 0; this.bossT = 0; this.eliteT = 0; this.hazardT = 4; this.secT = 0;
     this.uid = 1; this.slowT = 0; this.playerSlow = 0; this.stage = 0;
     G.endless = 0; G.endlessT = 0; G.endlessBossT = 0; G.endlessBossLv = 0;
     UI._endlessShown = 0;
@@ -3402,6 +3407,22 @@ const Game = {
         this.shakeAdd(3);
         Snd.perfect();
         this.effects.push({ type: 'hitring', x: this.px, y: this.py, r: 64, t: 0, dur: 0.4, color: '#9fe8ff' });
+        /* counter nova: radial shockwave knocks back and damages nearby enemies */
+        const novaR = 195;
+        const novaDmg = 18 + (G.level || 1) * 5;
+        let hitAny = 0;
+        for (const en of this.enemies) {
+          if (en.dead) continue;
+          const ndx = en.x - this.px, ndy = en.y - this.py;
+          const nd = Math.hypot(ndx, ndy) || 1;
+          if (nd <= novaR) {
+            this.damageEnemy(en, novaDmg, '#22d3ee', ndx / nd * 340, ndy / nd * 340, null);
+            hitAny++;
+          }
+        }
+        G.counterNovaCount = (G.counterNovaCount || 0) + 1;
+        this.effects.push({ type: 'ring', x: this.px, y: this.py, r: 20, max: novaR, t: 0, dur: 0.42, color: '#22d3ee', hits: new Set(), noDmg: true });
+        if (hitAny > 0) this.popup('⚡ 반격파!', this.px, this.py - 72, '#67e8f9', true);
         for (let i = 0; i < 22; i++) {
           const a = rnd(TAU);
           this.particles.push({ x: this.px, y: this.py, vx: Math.cos(a) * rnd(300, 80), vy: Math.sin(a) * rnd(300, 80),
@@ -4370,6 +4391,13 @@ const Game = {
         }
         UI.bossBar(true, e.hp / e.maxhp, e.name);
         if (Math.random() < 0.6) this.particles.push({ x: e.x + rnd(46, -46), y: e.y + rnd(30, -20), vx: rnd(16, -16), vy: rnd(-20, -70), life: .9, max: .9, size: rnd(4, 1.5), color: e.color, glow: true });
+      } else if (e.stampede) {
+        if (e.freezeT <= 0) {
+          e.x += (e.svx || 0) * dt;
+          e.y += (e.svy || 0) * dt;
+        }
+        e.life = (e.life || 5) - dt;
+        if (e.life <= 0) { this.enemies.splice(i, 1); continue; }
       } else if (e.type === 'bat') {
         const wob = Math.sin(e.ph * 5 + e.wob) * 0.9;
         const a = Math.atan2(dy, dx) + wob;
@@ -4810,6 +4838,33 @@ const Game = {
     this.shakeAdd(4);
   },
 
+  spawnBatStampede(count) {
+    const n = Math.max(8, count || 14);
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const spanX = Math.max(VIEW_W, 560) * 0.62 + 60;
+    const spd = 250 + Math.min(90, G.time * 0.4);
+    for (let i = 0; i < n; i++) {
+      const yOff = (i - (n - 1) / 2) * 32 + rnd(6, -6);
+      const x = clamp(this.px - dir * spanX + rnd(18, -18), 50, MAP - 50);
+      const y = clamp(this.py + yOff, 50, MAP - 50);
+      this.spawnEnemy('bat', x, y, false);
+      const e = this.enemies[this.enemies.length - 1];
+      if (e) {
+        e.hp *= 0.65; e.maxhp *= 0.65;
+        e.stampede = true;
+        e.svx = dir * spd;
+        e.svy = rnd(14, -14);
+        e.life = 5.5;
+      }
+    }
+    G.stampedeCount = (G.stampedeCount || 0) + 1;
+    this.effects.push({ type: 'hitring', x: this.px, y: this.py, r: 150, t: 0, dur: 0.45, color: '#f43f5e' });
+    this.popup('🦇 박쥐 대군 돌진!', this.px, this.py - 56, '#fda4af', true);
+    UI.toast('🦇 고속 박쥐 대군이 한쪽에서 돌진합니다!', 'red');
+    Snd.warn();
+    this.shakeAdd(4);
+  },
+
   /* ---------- spawner ---------- */
   updateSpawner(dt) {
     this.waveT += dt;
@@ -4821,6 +4876,11 @@ const Game = {
     if (this.pincerT >= 75 && G.time > 65) {
       this.pincerT = 0;
       this.spawnPincerWave();
+    }
+    this.stampedeT += dt;
+    if (this.stampedeT >= 85 && G.time > 55) {
+      this.stampedeT = 0;
+      this.spawnBatStampede();
     }
     this.spawnT -= dt;
     const cap = Math.min(210, 26 + G.level * 11 + Math.floor(G.time / 26) * 4);
@@ -7269,10 +7329,11 @@ function boot() {
       triggerCombo50() { G.combo = 49; G.comboT = 2.3; if (Game.enemies[0]) { Game.killEnemy(Game.enemies[0]); return true; } return false; },
       triggerSwarm() { Game.spawnSwarmRing(20, 'bat'); return Game.enemies.length; },
       triggerPincer() { Game.spawnPincerWave(16); return Game.enemies.length; },
+      triggerStampede() { Game.spawnBatStampede(14); return Game.enemies.length; },
       triggerKillMilestone() { G.kills = 99; if (!Game.enemies[0]) Game.spawnEnemy('slime', Game.px + 60, Game.py, false); Game.killEnemy(Game.enemies[0]); return { kills: G.kills, milestoneCount: G.milestoneCount, haste: G.buff.haste }; },
       spawnRubyGem() { Game.gems.push({ x: Game.px + 65, y: Game.py, v: 20, t: 0, vx: 0, vy: 0, ph: 0 }); return Game.gems.length; },
       gemStreak() { return Game._gemStreak || 0; },
-      chestState() { return { chestCount: G.chestCount || 0, jackpotCount: G.jackpotCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), critHits: G.critHits || 0, swarmCount: G.swarmCount || 0, rubyCount: G.rubyCount || 0, milestoneCount: G.milestoneCount || 0, pincerCount: G.pincerCount || 0, haste: +(G.buff.haste || 0).toFixed(2), combo: G.combo || 0, fever: Math.round(G.fever || 0), xp: G.xp, gems: Game.gems.length, enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
+      chestState() { return { chestCount: G.chestCount || 0, jackpotCount: G.jackpotCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), critHits: G.critHits || 0, swarmCount: G.swarmCount || 0, rubyCount: G.rubyCount || 0, milestoneCount: G.milestoneCount || 0, pincerCount: G.pincerCount || 0, stampedeCount: G.stampedeCount || 0, counterNovaCount: G.counterNovaCount || 0, haste: +(G.buff.haste || 0).toFixed(2), combo: G.combo || 0, fever: Math.round(G.fever || 0), xp: G.xp, gems: Game.gems.length, enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
     };
   }
 }
