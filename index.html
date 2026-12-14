@@ -1801,7 +1801,7 @@ const G = {
   endless: 0, perfect: 0,
   fever: 0, feverT: 0, feverCount: 0,
   chestCount: 0, magnetPullT: 0,
-  freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0, swarmCount: 0, rubyCount: 0, milestoneCount: 0, pincerCount: 0,
+  freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0, swarmCount: 0, rubyCount: 0, milestoneCount: 0, pincerCount: 0, jackpotCount: 0,
   started: false
 };
 
@@ -1829,7 +1829,7 @@ function resetRun() {
   G.endless = 0; G.perfect = 0;
   G.fever = 0; G.feverT = 0; G.feverCount = 0;
   G.roastCount = 0;
-  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0;
+  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0; G.jackpotCount = 0;
   G.started = false;
   if (G.buff) { G.buff.power = 0; G.buff.haste = 0; G.buff.regen = 0; }
   rebuildSkills();
@@ -2214,22 +2214,30 @@ const UI = {
     else if (r === 'over') { G.state = 'over'; this.show('gameover'); }
     else if (G.state === 'codex') G.state = 'play';
   },
-  openChest(rewards, isBoss) {
+  openChest(rewards, isBoss, tier) {
     if (G.state !== 'play') return;
     Snd.init();
     G.state = 'chest';
     G.chestCount = (G.chestCount || 0) + 1;
-    $('chestTitle').textContent = isBoss ? '👑 보스 보물 상자!' : '✨ 보물 상자!';
-    $('chestTag').textContent = isBoss ? 'BOSS REWARD' : 'ELITE REWARD';
-    $('chestEmoji').textContent = isBoss ? '👑' : '🧰';
-    $('chestSub').textContent = isBoss ? '보스 격파! 특급 전리품이 쏟아졌습니다' : '반짝이는 보상을 획득했습니다';
+    const t = tier || (isBoss ? 3 : 1);
+    if (t >= 3) G.jackpotCount = (G.jackpotCount || 0) + 1;
+    $('chestTitle').textContent = t >= 5 ? '🌟 5X 대박 잭팟 상자!' : t >= 3 ? '✨ 트리플 보물 상자!' : (isBoss ? '👑 보스 보물 상자!' : '✨ 보물 상자!');
+    $('chestTag').textContent = t >= 5 ? 'JACKPOT 5X' : t >= 3 ? 'TRIPLE REWARD' : (isBoss ? 'BOSS REWARD' : 'ELITE REWARD');
+    $('chestEmoji').textContent = t >= 5 ? '🌟' : t >= 3 ? '💎' : (isBoss ? '👑' : '🧰');
+    $('chestSub').textContent = t >= 5 ? '전설급 5중 전리품이 폭발했습니다!' : t >= 3 ? '황금빛 트리플 보너스가 함께 쏟아졌습니다!' : (isBoss ? '보스 격파! 특급 전리품이 쏟아졌습니다' : '반짝이는 보상을 획득했습니다');
     $('chestCards').innerHTML = (rewards || []).map((r) => `
       <div class="chest-card">
         <div class="ci">${r.icon}</div>
         <div><div class="ct">${r.title}</div><div class="cd">${r.desc}</div></div>
       </div>`).join('');
     this.show('chestmodal');
-    Snd.craft();
+    if (t >= 5) {
+      [523, 659, 784, 988, 1318].forEach((hz, idx) => setTimeout(() => Snd.tone(hz, .18, 'triangle', .07, hz * 1.06), idx * 75));
+    } else if (t >= 3) {
+      [523, 659, 784].forEach((hz, idx) => setTimeout(() => Snd.tone(hz, .15, 'triangle', .06, hz * 1.04), idx * 80));
+    } else {
+      Snd.craft();
+    }
   },
   closeChest() {
     this.hide('chestmodal');
@@ -3025,6 +3033,7 @@ const UI = {
       (G.rubyCount > 0 ? `<div class="go-b">루비 보석<b>${G.rubyCount}개</b></div>` : '') +
       (G.milestoneCount > 0 ? `<div class="go-b">킬 마일스톤<b>${G.milestoneCount}회</b></div>` : '') +
       (G.pincerCount > 0 ? `<div class="go-b">협공 러시<b>${G.pincerCount}회</b></div>` : '') +
+      (G.jackpotCount > 0 ? `<div class="go-b">잭팟 상자<b>${G.jackpotCount}회</b></div>` : '') +
       (G.bossKills > 0 ? `<div class="go-b">보스 격파<b>${G.bossKills}회</b></div>` : '');
     this.drawChart();
     const newKills = G.kills > (G.bestKills || 0);
@@ -3330,6 +3339,9 @@ const Game = {
     }
     this.px += this.pvx * dt;
     this.py += this.pvy * dt;
+    if ((G.feverT > 0 || G.buff.haste > 0) && Math.hypot(this.pvx, this.pvy) > 45 && Math.random() < 0.45) {
+      this.effects.push({ type: 'afterimage', x: this.px, y: this.py, t: 0, dur: 0.28, color: G.feverT > 0 ? '#fbbf24' : '#38bdf8' });
+    }
 
     /* void pull */
     for (const h of this.hazards) {
@@ -4692,7 +4704,9 @@ const Game = {
         }
         else if (d0.type === 'chest') {
           const rewards = [];
-          const cnt = d0.boss ? 2 : 1;
+          const roll = Math.random();
+          const tier = d0.forceTier || (d0.boss ? (roll < 0.35 ? 5 : 3) : (roll < 0.08 ? 5 : roll < 0.33 ? 3 : 1));
+          const cnt = tier >= 5 ? 3 : tier >= 3 ? 2 : 1;
           const gotNames = [];
           for (let k = 0; k < cnt; k++) {
             const un = this.randomUnownedPart() || { type: 'cores', key: Object.keys(PART_SETS.cores)[0] };
@@ -4709,12 +4723,20 @@ const Game = {
             G.hp = Math.min(G.maxhp, G.hp + healAmt);
             rewards.push({ icon: '💚', title: `체력 +${healAmt} 회복`, desc: '전투의 상처를 즉시 치유했습니다' });
           }
-          const xpBonus = Math.max(8, Math.round(G.xpNext * (d0.boss ? 0.45 : 0.25)));
+          const xpBonus = Math.max(8, Math.round(G.xpNext * (tier >= 5 ? 0.65 : tier >= 3 ? 0.45 : 0.25)));
           G.xp += xpBonus;
-          this.gainFever(d0.boss ? 50 : 30);
-          rewards.push({ icon: '🔥', title: `보너스 XP +${xpBonus} · 피버 +${d0.boss ? 50 : 30}%`, desc: '경험치와 피버 게이지가 크게 올랐습니다' });
+          this.gainFever(tier >= 5 ? 100 : tier >= 3 ? 50 : 30);
+          rewards.push({ icon: '🔥', title: `보너스 XP +${xpBonus} · 피버 +${tier >= 5 ? 100 : tier >= 3 ? 50 : 30}%`, desc: '경험치와 피버 게이지가 크게 올랐습니다' });
+          if (tier >= 3) {
+            G.power = +(G.power + (tier >= 5 ? 0.1 : 0.06)).toFixed(2);
+            rewards.push({ icon: '⚔️', title: `공격력 영구 +${tier >= 5 ? 10 : 6}%`, desc: '잭팟 보너스로 모든 마법 위력이 상승했습니다' });
+          }
+          if (tier >= 5) {
+            G.area = +(G.area + 0.08).toFixed(2);
+            rewards.push({ icon: '🌟', title: '범위 영구 +8% · 5X 대박!', desc: '주문 범위가 넓어지고 5중 보상을 얻었습니다' });
+          }
           this.drops.splice(i, 1);
-          UI.openChest(rewards, !!d0.boss);
+          UI.openChest(rewards, !!d0.boss, tier);
           this.checkLevel();
           continue;
         }
@@ -6807,6 +6829,13 @@ function drawEffects() {
         ctx.stroke();
       }
       ctx.restore();
+    } else if (e.type === 'afterimage') {
+      const q = clamp(e.t / e.dur, 0, 1);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = hexA(e.color || '#38bdf8', (1 - q) * 0.32);
+      ctx.beginPath(); ctx.ellipse(e.x, e.y, 14 * (1 - q * 0.2), 18 * (1 - q * 0.2), 0, 0, TAU); ctx.fill();
+      ctx.restore();
     } else if (e.type === 'flashpop') {
       const q = clamp(e.t / e.dur, 0, 1);
       ctx.save();
@@ -7229,7 +7258,7 @@ function boot() {
       gimmicksCount() { return (Game.gimmicks || []).length; },
       feverState() { return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; },
       addFever(n) { Game.gainFever(n || 100); return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; },
-      spawnChest(isBoss) { Game.drops.push({ x: Game.px, y: Game.py, type: 'chest', boss: !!isBoss, t: 0, ph: 0 }); },
+      spawnChest(isBoss, tier) { Game.drops.push({ x: Game.px, y: Game.py, type: 'chest', boss: !!isBoss, forceTier: tier || 0, t: 0, ph: 0 }); },
       spawnMagnet() { Game.drops.push({ x: Game.px, y: Game.py, type: 'magnet', t: 0, ph: 0 }); },
       spawnRoast() { Game.drops.push({ x: Game.px, y: Game.py, type: 'roast', t: 0, ph: 0 }); },
       spawnRosary() { Game.drops.push({ x: Game.px, y: Game.py, type: 'rosary', t: 0, ph: 0 }); },
@@ -7243,7 +7272,7 @@ function boot() {
       triggerKillMilestone() { G.kills = 99; if (!Game.enemies[0]) Game.spawnEnemy('slime', Game.px + 60, Game.py, false); Game.killEnemy(Game.enemies[0]); return { kills: G.kills, milestoneCount: G.milestoneCount, haste: G.buff.haste }; },
       spawnRubyGem() { Game.gems.push({ x: Game.px + 65, y: Game.py, v: 20, t: 0, vx: 0, vy: 0, ph: 0 }); return Game.gems.length; },
       gemStreak() { return Game._gemStreak || 0; },
-      chestState() { return { chestCount: G.chestCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), critHits: G.critHits || 0, swarmCount: G.swarmCount || 0, rubyCount: G.rubyCount || 0, milestoneCount: G.milestoneCount || 0, pincerCount: G.pincerCount || 0, haste: +(G.buff.haste || 0).toFixed(2), combo: G.combo || 0, fever: Math.round(G.fever || 0), xp: G.xp, gems: Game.gems.length, enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
+      chestState() { return { chestCount: G.chestCount || 0, jackpotCount: G.jackpotCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), critHits: G.critHits || 0, swarmCount: G.swarmCount || 0, rubyCount: G.rubyCount || 0, milestoneCount: G.milestoneCount || 0, pincerCount: G.pincerCount || 0, haste: +(G.buff.haste || 0).toFixed(2), combo: G.combo || 0, fever: Math.round(G.fever || 0), xp: G.xp, gems: Game.gems.length, enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
     };
   }
 }
