@@ -170,6 +170,8 @@ button:active{transform:scale(.97)}
 .slotmini .sl{position:absolute;top:3px;left:5px;font-size:7px;font-weight:900;color:#8d84a8;letter-spacing:.06em}
 .slotmini .lvup{position:absolute;top:3px;right:5px;width:5px;height:5px;border-radius:50%;background:#8d84a8}
 .slotmini .lvup.on{background:#7dffb0;box-shadow:0 0 8px #7dffb0}
+.slotmini.awakened{border-color:#fde047;box-shadow:0 5px 16px rgba(0,0,0,.55),0 0 14px rgba(250,204,21,.45),inset 0 0 10px rgba(250,204,21,.22)}
+.slotmini .awk{position:absolute;bottom:2px;right:3px;font-size:10px;line-height:1;filter:drop-shadow(0 0 6px #fde047)}
 .slotmini .cdring{position:absolute;inset:0;border-radius:15px;pointer-events:none;
   background:conic-gradient(rgba(4,4,10,.72) var(--p,0%),transparent 0)}
 .slotmini .lvl{position:absolute;bottom:2px;right:4px;font-size:7px;font-weight:900;color:#ffe6a8}
@@ -1807,7 +1809,7 @@ const G = {
   hurtDir: null,
   endless: 0, perfect: 0,
   fever: 0, feverT: 0, feverCount: 0,
-  chestCount: 0, magnetPullT: 0, rerolls: 2, rerollUsed: 0,
+  chestCount: 0, magnetPullT: 0, rerolls: 2, rerollUsed: 0, awakened: [false, false, false, false], slotDmg: [0, 0, 0, 0], awakenedCount: 0,
   freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0, swarmCount: 0, rubyCount: 0, milestoneCount: 0, pincerCount: 0, jackpotCount: 0, stampedeCount: 0, counterNovaCount: 0,
   started: false
 };
@@ -1836,7 +1838,7 @@ function resetRun() {
   G.endless = 0; G.perfect = 0;
   G.fever = 0; G.feverT = 0; G.feverCount = 0;
   G.roastCount = 0;
-  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0; G.jackpotCount = 0; G.stampedeCount = 0; G.counterNovaCount = 0; G.overloadCount = 0; G.mergedGemCount = 0; G.bossSurgeCount = 0; G.goldenKills = 0; G.rerolls = 2; G.rerollUsed = 0;
+  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0; G.jackpotCount = 0; G.stampedeCount = 0; G.counterNovaCount = 0; G.overloadCount = 0; G.mergedGemCount = 0; G.bossSurgeCount = 0; G.goldenKills = 0; G.rerolls = 2; G.rerollUsed = 0; G.awakened = [false, false, false, false]; G.slotDmg = [0, 0, 0, 0]; G.awakenedCount = 0;
   G.started = false;
   if (G.buff) { G.buff.power = 0; G.buff.haste = 0; G.buff.regen = 0; }
   rebuildSkills();
@@ -1920,6 +1922,7 @@ function resolveSkill(s, idx) {
     if (flags.overdrive) { dmg *= Math.pow(1.3, flags.overdrive); cd *= Math.pow(1.15, flags.overdrive); }
     const complete = !!(es.length && rs.length);
     if (complete) dmg *= 1.12;
+    if (complete && G.awakened && G.awakened[idx]) { dmg *= 1.25; cd *= 0.85; }
     dmg *= G.power * (1 + 0.022 * (G.level - 1));
     radius *= G.area;
     let color = es.length ? ELEMENTS[es[0]].color : (rs.length ? RUNES[rs[0]].color : C.color);
@@ -2376,11 +2379,13 @@ const UI = {
       } else {
         const nm = cs.length ? cs.map((k) => CORES[k].name).join('·') : '비어 있음';
         const act = i === G.activeSlot && cs.length > 0;
-        html += `<button class="slotmini${act ? ' active' : ''}" data-slot="${i}" aria-pressed="${act}" style="--sc:${core ? col : 'rgba(255,255,255,.16)'}" aria-label="${s ? skillName(s) : '빈 슬롯'}">
+        const awk = !!(G.awakened && G.awakened[i] && cs.length > 0);
+        html += `<button class="slotmini${act ? ' active' : ''}${awk ? ' awakened' : ''}" data-slot="${i}" aria-pressed="${act}" style="--sc:${core ? col : 'rgba(255,255,255,.16)'}" aria-label="${s ? skillName(s) : '빈 슬롯'}">
           <span class="sl">${i + 1}</span>
           ${act ? '<span class="actmark">▶</span>' : ''}
           ${core ? `<span class="lvup on"></span>` : ''}
           ${cs.length > 1 ? `<span class="fuse">×${cs.length}</span>` : ''}
+          ${awk ? '<span class="awk">⚡</span>' : ''}
           <span class="gl">${core ? core.glyph : '+'}</span>
           <span class="nm">${nm}</span>
           <span class="cv"><i class="cdring"></i></span>
@@ -3054,6 +3059,7 @@ const UI = {
       `<div class="go-b">발견 시너지<b>${synCount}/25</b></div>` +
       (synCount > 0 ? `<div class="go-b">도감 축복<b>+${Math.round(synCount * 1.5)}%</b></div>` : '') +
       (G.rerollUsed > 0 ? `<div class="go-b">다시 굴리기<b>${G.rerollUsed}회</b></div>` : '') +
+      (G.awakenedCount > 0 ? `<div class="go-b">마법 각성<b>${G.awakenedCount}개</b></div>` : '') +
       `<div class="go-b">별빛 제단<b>${G.altarUses || 0}회</b></div>` +
       `<div class="go-b">피버 발동<b>${G.feverCount || 0}회</b></div>` +
       (G.roastCount > 0 ? `<div class="go-b">통닭 섭취<b>${G.roastCount}마리</b></div>` : '') +
@@ -3747,6 +3753,20 @@ const Game = {
     if (opts.sk) {
       const nm = opts.sk.name || '기타';
       G.dmgBySkill[nm] = (G.dmgBySkill[nm] || 0) + amt;
+      const si = opts.sk.idx;
+      if (typeof si === 'number' && si >= 0 && si < 4) {
+        G.slotDmg[si] = (G.slotDmg[si] || 0) + amt;
+        const sl = G.slots[si];
+        if (sl && !G.awakened[si] && G.slotDmg[si] >= 1200 && slotElems(sl).length && slotRunes(sl).length) {
+          G.awakened[si] = true;
+          G.awakenedCount = (G.awakenedCount || 0) + 1;
+          rebuildSkills();
+          this.effects.push({ type: 'hitring', x: this.px, y: this.py, r: 120, t: 0, dur: 0.5, color: '#fde047' });
+          this.popup('⚡ 슬롯 ' + (si + 1) + ' 각성!', this.px, this.py - 56, '#fde047', true);
+          Snd.tone(660, .16, 'triangle', .07, 1320);
+          UI.toast('⚡ 슬롯 ' + (si + 1) + ' 각성! 공격력 +25% · 쿨타임 -15%', 'gold');
+        }
+      }
     } else if (e.lastSk) {
       G.dmgBySkill[e.lastSk] = (G.dmgBySkill[e.lastSk] || 0) + amt;
     }
@@ -3794,8 +3814,19 @@ const Game = {
         this.particles.push({ x: this.px, y: this.py, vx: Math.cos(a) * rnd(240, 70), vy: Math.sin(a) * rnd(240, 70),
           life: rnd(.55, .25), max: .55, size: rnd(5, 2), color: i % 2 ? '#fde68a' : '#f97316', glow: true });
       }
+      for (const oe of this.enemies) {
+        if (oe.dead) continue;
+        const dx = oe.x - this.px, dy = oe.y - this.py;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d < 220) {
+          const push = (1 - d / 220) * (oe.boss ? 24 : 78);
+          oe.x = clamp(oe.x + (dx / d) * push, 40, MAP - 40);
+          oe.y = clamp(oe.y + (dy / d) * push, 40, MAP - 40);
+          this.damageEnemy(oe, 36 * this.dmgMul(), { color: '#fbbf24' });
+        }
+      }
       Snd.tone(520, .14, 'triangle', .06, 980);
-      UI.toast('🔥 피버 모드! 공속 +25% · 이속 +15% · 자석 UP', 'gold');
+      UI.toast('🔥 피버 폭발! 주변 넉백 · 공속 +25% · 이속 +15%', 'gold');
     }
   },
 
@@ -7496,7 +7527,21 @@ function boot() {
       gemStreak() { return Game._gemStreak || 0; },
       triggerLevelUp() { Game.level++; UI.showLevelCards(); return { level: G.level, rerolls: G.rerolls || 0 }; },
       triggerGameOver() { G.state = 'over'; UI.gameOver(); },
-      chestState() { return { chestCount: G.chestCount || 0, jackpotCount: G.jackpotCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), critHits: G.critHits || 0, swarmCount: G.swarmCount || 0, rubyCount: G.rubyCount || 0, milestoneCount: G.milestoneCount || 0, pincerCount: G.pincerCount || 0, stampedeCount: G.stampedeCount || 0, counterNovaCount: G.counterNovaCount || 0, overloadCount: G.overloadCount || 0, mergedGemCount: G.mergedGemCount || 0, goldenKills: G.goldenKills || 0, bossSurgeCount: G.bossSurgeCount || 0, rerolls: G.rerolls || 0, rerollUsed: G.rerollUsed || 0, synDmgPct: Math.round(((typeof Codex !== 'undefined' && Codex.synergies) ? Codex.synergies.size : 0) * 1.5), haste: +(G.buff.haste || 0).toFixed(2), combo: G.combo || 0, fever: Math.round(G.fever || 0), xp: G.xp, gems: Game.gems.length, enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
+      triggerAwaken(si = 0) {
+        G.slots[si] = { cores: ['blade'], elems: ['fire'], runes: ['multi'] };
+        rebuildSkills();
+        const e = Game.spawnEnemy('slime', Game.px + 60, Game.py, false);
+        e.hp = 5000; e.maxhp = 5000;
+        Game.damageEnemy(e, 1300, { sk: { name: '검기', idx: si } });
+        return { awakened: G.awakened.slice(), awakenedCount: G.awakenedCount };
+      },
+      triggerFeverBurst() {
+        G.feverT = 0; G.fever = 99;
+        Game.spawnEnemy('slime', Game.px + 80, Game.py, false);
+        Game.gainFever(5);
+        return { feverT: +G.feverT.toFixed(2), feverCount: G.feverCount || 0 };
+      },
+      chestState() { return { chestCount: G.chestCount || 0, jackpotCount: G.jackpotCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), critHits: G.critHits || 0, swarmCount: G.swarmCount || 0, rubyCount: G.rubyCount || 0, milestoneCount: G.milestoneCount || 0, pincerCount: G.pincerCount || 0, stampedeCount: G.stampedeCount || 0, counterNovaCount: G.counterNovaCount || 0, overloadCount: G.overloadCount || 0, mergedGemCount: G.mergedGemCount || 0, goldenKills: G.goldenKills || 0, bossSurgeCount: G.bossSurgeCount || 0, rerolls: G.rerolls || 0, rerollUsed: G.rerollUsed || 0, awakenedCount: G.awakenedCount || 0, awakened: G.awakened ? G.awakened.slice() : [], synDmgPct: Math.round(((typeof Codex !== 'undefined' && Codex.synergies) ? Codex.synergies.size : 0) * 1.5), haste: +(G.buff.haste || 0).toFixed(2), combo: G.combo || 0, fever: Math.round(G.fever || 0), xp: G.xp, gems: Game.gems.length, enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
     };
   }
 }
