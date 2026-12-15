@@ -267,6 +267,12 @@ button:active{transform:scale(.97)}
 
 /* ---- level-up ---- */
 .lv-wrap{width:min(780px,100%)}
+.lv-reroll{margin-left:auto;min-height:46px;padding:0 13px;border-radius:11px;border:1px solid rgba(255,212,121,.45);
+  background:linear-gradient(135deg,rgba(255,212,121,.22),rgba(130,92,255,.22));color:#fff3d4;font-size:12px;font-weight:800;
+  letter-spacing:.03em;cursor:pointer;white-space:nowrap;flex:none;transition:transform .16s,border-color .18s,opacity .18s}
+.lv-reroll:hover:not(:disabled){border-color:#ffd479;transform:translateY(-1px)}
+.lv-reroll:active:not(:disabled){transform:scale(.97)}
+.lv-reroll:disabled{opacity:.38;cursor:not-allowed}
 .lv-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .card{position:relative;border-radius:16px;padding:15px 14px 14px;text-align:left;overflow:hidden;color:var(--txt);
   background:linear-gradient(168deg,rgba(40,33,70,.96),rgba(13,11,26,.98));
@@ -695,6 +701,7 @@ button:active{transform:scale(.97)}
   <div class="panel lv-wrap">
     <div class="panel-head">
       <h2>레벨 업</h2><span class="sub" id="lvsub">부품을 골라 벼려 넣으세요</span>
+      <button class="lv-reroll" id="lvReroll" type="button">🎲 다시 굴리기 (2)</button>
     </div>
     <div class="panel-body"><div class="lv-cards" id="lvcards"></div></div>
   </div>
@@ -1800,7 +1807,7 @@ const G = {
   hurtDir: null,
   endless: 0, perfect: 0,
   fever: 0, feverT: 0, feverCount: 0,
-  chestCount: 0, magnetPullT: 0,
+  chestCount: 0, magnetPullT: 0, rerolls: 2, rerollUsed: 0,
   freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0, swarmCount: 0, rubyCount: 0, milestoneCount: 0, pincerCount: 0, jackpotCount: 0, stampedeCount: 0, counterNovaCount: 0,
   started: false
 };
@@ -1829,7 +1836,7 @@ function resetRun() {
   G.endless = 0; G.perfect = 0;
   G.fever = 0; G.feverT = 0; G.feverCount = 0;
   G.roastCount = 0;
-  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0; G.jackpotCount = 0; G.stampedeCount = 0; G.counterNovaCount = 0; G.overloadCount = 0; G.mergedGemCount = 0; G.bossSurgeCount = 0; G.goldenKills = 0;
+  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0; G.jackpotCount = 0; G.stampedeCount = 0; G.counterNovaCount = 0; G.overloadCount = 0; G.mergedGemCount = 0; G.bossSurgeCount = 0; G.goldenKills = 0; G.rerolls = 2; G.rerollUsed = 0;
   G.started = false;
   if (G.buff) { G.buff.power = 0; G.buff.haste = 0; G.buff.regen = 0; }
   rebuildSkills();
@@ -2065,6 +2072,7 @@ const UI = {
     $('btnRetry').addEventListener('click', () => { this.hide('gameover'); Game.start(); });
     $('btnGoTitle').addEventListener('click', () => { this.hide('gameover'); Game.toTitle(); });
     $('btnGoCodex').addEventListener('click', () => { this.hide('gameover'); this.openCodex(); });
+    if ($('lvReroll')) $('lvReroll').addEventListener('click', () => this.rerollLevelCards());
     try { G.muted = localStorage.getItem('sf_muted') === '1'; } catch (e) {}
     Snd.muted = G.muted;
     this.syncSound();
@@ -2508,9 +2516,7 @@ const UI = {
     updateSlots(true);
     if (G.state === 'play') this.showLevelCards();
   },
-  showLevelCards() {
-    G.state = 'levelup';
-    const cards = this.rollChoices();
+  renderLevelCards(cards) {
     this.lvCards = cards;
     const box = $('lvcards');
     let html = '';
@@ -2533,9 +2539,28 @@ const UI = {
     box.querySelectorAll('.card').forEach((el) => {
       el.addEventListener('click', () => this.pickChoice(this.lvCards[+el.dataset.i]));
     });
-    $('lvsub').textContent = '부품을 골라 벼려 넣으세요 · LV ' + G.level + ' · 1/2/3';
+    const rLeft = Math.max(0, G.rerolls || 0);
+    const rb = $('lvReroll');
+    if (rb) {
+      rb.textContent = `🎲 다시 굴리기 (${rLeft})`;
+      rb.disabled = rLeft <= 0;
+    }
+    const synBonus = typeof Codex !== 'undefined' && Codex.synergies ? Math.round(Codex.synergies.size * 1.5) : 0;
+    $('lvsub').textContent = '부품을 골라 벼려 넣으세요 · LV ' + G.level + (synBonus > 0 ? ' · 도감 축복 +' + synBonus + '%' : '');
+  },
+  showLevelCards() {
+    G.state = 'levelup';
+    this.renderLevelCards(this.rollChoices());
     this.show('levelup');
     Snd.levelup();
+  },
+  rerollLevelCards() {
+    if (G.state !== 'levelup' || (G.rerolls || 0) <= 0) return;
+    G.rerolls--;
+    G.rerollUsed = (G.rerollUsed || 0) + 1;
+    this.renderLevelCards(this.rollChoices());
+    Snd.tone(720, .09, 'triangle', .06, 1080);
+    this.toast(`🎲 선택지를 다시 굴렸습니다! (남은 횟수 ${G.rerolls})`, 'gold');
   },
   pickByKey(i) {
     if (G.state === 'levelup' && this.lvCards[i]) this.pickChoice(this.lvCards[i]);
@@ -3027,6 +3052,8 @@ const UI = {
       `<div class="go-b">완벽 회피<b>${G.perfect || 0}회</b></div>` +
       (G.counterNovaCount > 0 ? `<div class="go-b">회피 반격<b>${G.counterNovaCount}회</b></div>` : '') +
       `<div class="go-b">발견 시너지<b>${synCount}/25</b></div>` +
+      (synCount > 0 ? `<div class="go-b">도감 축복<b>+${Math.round(synCount * 1.5)}%</b></div>` : '') +
+      (G.rerollUsed > 0 ? `<div class="go-b">다시 굴리기<b>${G.rerollUsed}회</b></div>` : '') +
       `<div class="go-b">별빛 제단<b>${G.altarUses || 0}회</b></div>` +
       `<div class="go-b">피버 발동<b>${G.feverCount || 0}회</b></div>` +
       (G.roastCount > 0 ? `<div class="go-b">통닭 섭취<b>${G.roastCount}마리</b></div>` : '') +
@@ -3837,9 +3864,10 @@ const Game = {
       }
       G.magnetPullT = Math.max(G.magnetPullT || 0, 3.2);
       G.bossSurgeCount = (G.bossSurgeCount || 0) + 1;
+      G.rerolls = (G.rerolls || 0) + 1;
       this.effects.push({ type: 'hitring', x: this.px, y: this.py, r: 220, t: 0, dur: 0.5, color: '#38bdf8' });
-      this.popup('🧲 보스 전리품 대자석!', this.px, this.py - 64, '#38bdf8', true);
-      UI.toast('🧲 보스 처치 보상 — 맵 전체 보석을 끌어당깁니다!', 'cyan');
+      this.popup('🧲 보스 전리품 대자석 + 리롤 +1!', this.px, this.py - 64, '#38bdf8', true);
+      UI.toast('🧲 보스 처치 보상 — 대자석 발동 & 레벨업 리롤 +1회!', 'cyan');
     }
     if (e.golden) {
       G.goldenKills = (G.goldenKills || 0) + 1;
@@ -4027,7 +4055,10 @@ const Game = {
   },
 
   /* ---------- skill firing ---------- */
-  dmgMul() { return (G.buff.power > 0 ? 1.42 : 1); },
+  dmgMul() {
+    const synBonus = (typeof Codex !== 'undefined' && Codex.synergies) ? 1 + Codex.synergies.size * 0.015 : 1;
+    return (G.buff.power > 0 ? 1.42 : 1) * synBonus;
+  },
 
   fireSkill(sk) {
     this.fires = (this.fires || 0) + 1;
@@ -7463,7 +7494,9 @@ function boot() {
       triggerKillMilestone() { G.kills = 99; if (!Game.enemies[0]) Game.spawnEnemy('slime', Game.px + 60, Game.py, false); Game.killEnemy(Game.enemies[0]); return { kills: G.kills, milestoneCount: G.milestoneCount, haste: G.buff.haste }; },
       spawnRubyGem() { Game.gems.push({ x: Game.px + 65, y: Game.py, v: 20, t: 0, vx: 0, vy: 0, ph: 0 }); return Game.gems.length; },
       gemStreak() { return Game._gemStreak || 0; },
-      chestState() { return { chestCount: G.chestCount || 0, jackpotCount: G.jackpotCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), critHits: G.critHits || 0, swarmCount: G.swarmCount || 0, rubyCount: G.rubyCount || 0, milestoneCount: G.milestoneCount || 0, pincerCount: G.pincerCount || 0, stampedeCount: G.stampedeCount || 0, counterNovaCount: G.counterNovaCount || 0, overloadCount: G.overloadCount || 0, mergedGemCount: G.mergedGemCount || 0, goldenKills: G.goldenKills || 0, bossSurgeCount: G.bossSurgeCount || 0, haste: +(G.buff.haste || 0).toFixed(2), combo: G.combo || 0, fever: Math.round(G.fever || 0), xp: G.xp, gems: Game.gems.length, enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
+      triggerLevelUp() { Game.level++; UI.showLevelCards(); return { level: G.level, rerolls: G.rerolls || 0 }; },
+      triggerGameOver() { G.state = 'over'; UI.gameOver(); },
+      chestState() { return { chestCount: G.chestCount || 0, jackpotCount: G.jackpotCount || 0, magnetPullT: +(G.magnetPullT || 0).toFixed(2), roastCount: G.roastCount || 0, rosaryCount: G.rosaryCount || 0, freezeCount: G.freezeCount || 0, freezeGlobalT: +(G.freezeGlobalT || 0).toFixed(2), critHits: G.critHits || 0, swarmCount: G.swarmCount || 0, rubyCount: G.rubyCount || 0, milestoneCount: G.milestoneCount || 0, pincerCount: G.pincerCount || 0, stampedeCount: G.stampedeCount || 0, counterNovaCount: G.counterNovaCount || 0, overloadCount: G.overloadCount || 0, mergedGemCount: G.mergedGemCount || 0, goldenKills: G.goldenKills || 0, bossSurgeCount: G.bossSurgeCount || 0, rerolls: G.rerolls || 0, rerollUsed: G.rerollUsed || 0, synDmgPct: Math.round(((typeof Codex !== 'undefined' && Codex.synergies) ? Codex.synergies.size : 0) * 1.5), haste: +(G.buff.haste || 0).toFixed(2), combo: G.combo || 0, fever: Math.round(G.fever || 0), xp: G.xp, gems: Game.gems.length, enemies: Game.enemies.length, state: G.state, hp: G.hp, maxhp: G.maxhp }; }
     };
   }
 }
