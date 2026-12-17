@@ -1809,7 +1809,7 @@ const G = {
   hurtDir: null,
   endless: 0, perfect: 0,
   fever: 0, feverT: 0, feverCount: 0,
-  chestCount: 0, magnetPullT: 0, rerolls: 2, rerollUsed: 0, awakened: [false, false, false, false], slotDmg: [0, 0, 0, 0], awakenedCount: 0,
+  chestCount: 0, magnetPullT: 0, rerolls: 2, rerollUsed: 0, awakened: [false, false, false, false], slotDmg: [0, 0, 0, 0], awakenedCount: 0, aegisReady: true, aegisCd: 0, aegisBlocks: 0, starfallT: 14, starfallCount: 0,
   freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0, swarmCount: 0, rubyCount: 0, milestoneCount: 0, pincerCount: 0, jackpotCount: 0, stampedeCount: 0, counterNovaCount: 0,
   started: false
 };
@@ -1838,7 +1838,7 @@ function resetRun() {
   G.endless = 0; G.perfect = 0;
   G.fever = 0; G.feverT = 0; G.feverCount = 0;
   G.roastCount = 0;
-  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0; G.jackpotCount = 0; G.stampedeCount = 0; G.counterNovaCount = 0; G.overloadCount = 0; G.mergedGemCount = 0; G.bossSurgeCount = 0; G.goldenKills = 0; G.rerolls = 2; G.rerollUsed = 0; G.awakened = [false, false, false, false]; G.slotDmg = [0, 0, 0, 0]; G.awakenedCount = 0; G.switchBoostT = 0; G.switchBoostCd = 0; G.switchResCount = 0; G._bossWarnedWave = -1;
+  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0; G.jackpotCount = 0; G.stampedeCount = 0; G.counterNovaCount = 0; G.overloadCount = 0; G.mergedGemCount = 0; G.bossSurgeCount = 0; G.goldenKills = 0; G.rerolls = 2; G.rerollUsed = 0; G.awakened = [false, false, false, false]; G.slotDmg = [0, 0, 0, 0]; G.awakenedCount = 0; G.switchBoostT = 0; G.switchBoostCd = 0; G.switchResCount = 0; G._bossWarnedWave = -1; G.aegisReady = true; G.aegisCd = 0; G.aegisBlocks = 0; G.starfallT = 14; G.starfallCount = 0;
   G.started = false;
   if (G.buff) { G.buff.power = 0; G.buff.haste = 0; G.buff.regen = 0; }
   rebuildSkills();
@@ -2428,6 +2428,7 @@ const UI = {
       if (G.buff.power >= 0.5) chips.push(`<span class="buffchip">🔥 공격 +42% ${Math.ceil(G.buff.power)}s</span>`);
       if (G.buff.haste >= 0.5) chips.push(`<span class="buffchip haste">⚡ 공속 +50% ${Math.ceil(G.buff.haste)}s</span>`);
       if (G.switchBoostT >= 0.3) chips.push(`<span class="buffchip haste">🔀 전환 공명 +22% ${Math.ceil(G.switchBoostT)}s</span>`);
+      if (G.aegisReady) chips.push(`<span class="buffchip haste">🛡️ 수호 방패</span>`);
       if (G.buff.regen >= 0.5) chips.push(`<span class="buffchip regen">💚 재생 ${Math.ceil(G.buff.regen)}s</span>`);
       const nextHtml = chips.join('');
       if (bb._last !== nextHtml) { bb.innerHTML = nextHtml; bb._last = nextHtml; }
@@ -3062,6 +3063,8 @@ const UI = {
       (G.rerollUsed > 0 ? `<div class="go-b">다시 굴리기<b>${G.rerollUsed}회</b></div>` : '') +
       (G.awakenedCount > 0 ? `<div class="go-b">마법 각성<b>${G.awakenedCount}개</b></div>` : '') +
       (G.switchResCount > 0 ? `<div class="go-b">전환 공명<b>${G.switchResCount}회</b></div>` : '') +
+      (G.aegisBlocks > 0 ? `<div class="go-b">방패 방어<b>${G.aegisBlocks}회</b></div>` : '') +
+      (G.starfallCount > 0 ? `<div class="go-b">별똥별<b>${G.starfallCount}회</b></div>` : '') +
       `<div class="go-b">별빛 제단<b>${G.altarUses || 0}회</b></div>` +
       `<div class="go-b">피버 발동<b>${G.feverCount || 0}회</b></div>` +
       (G.roastCount > 0 ? `<div class="go-b">통닭 섭취<b>${G.roastCount}마리</b></div>` : '') +
@@ -3544,8 +3547,32 @@ const Game = {
       }
     }
 
-    /* stage dynamic gimmicks (Stage 1: Magma Geyser, Stage 2: Frost Storm, Stage 3: Void Singularity) */
+    /* v35 Aegis Shield recharge */
+    if (!G.aegisReady) {
+      G.aegisCd = (G.aegisCd || 18) - dt;
+      if (G.aegisCd <= 0) {
+        G.aegisReady = true;
+        G.aegisCd = 0;
+        UI.toast('🛡️ 수호 방패 충전 완료!', 'cyan');
+      }
+    }
+    /* v35 Starfall Strike (every 35s) */
     if (!this.gimmicks) this.gimmicks = [];
+    G.starfallT = (G.starfallT ?? 14) - dt;
+    if (G.starfallT <= 0) {
+      G.starfallT = 35;
+      const alive = this.enemies.filter((e) => !e.dead);
+      for (let s = 0; s < 3; s++) {
+        const pick = alive.length ? alive[Math.floor(rnd(alive.length))] : null;
+        const ang = rnd(TAU), dist = rnd(240, 90);
+        const sx = clamp(pick ? pick.x + rnd(40, -40) : this.px + Math.cos(ang) * dist, 120, MAP - 120);
+        const sy = clamp(pick ? pick.y + rnd(40, -40) : this.py + Math.sin(ang) * dist, 120, MAP - 120);
+        this.gimmicks.push({ kind: 'starfall', x: sx, y: sy, t: 0, dur: 1.4, r: 96, done: false });
+      }
+      UI.toast('☄️ 별똥별 강타 예고!', 'gold');
+    }
+
+    /* stage dynamic gimmicks (Stage 1: Magma Geyser, Stage 2: Frost Storm, Stage 3: Void Singularity) */
     if (this.stage > 0) {
       this.gimmickT = (this.gimmickT ?? 10) - dt;
       if (this.gimmickT <= 0) {
@@ -3562,7 +3589,32 @@ const Game = {
     for (let i = this.gimmicks.length - 1; i >= 0; i--) {
       const gm = this.gimmicks[i];
       gm.t += dt;
-      if (gm.kind === 'geyser') {
+      if (gm.kind === 'starfall') {
+        if (gm.t >= gm.dur) {
+          G.starfallCount = (G.starfallCount || 0) + 1;
+          const sfDmg = 42 + G.level * 8;
+          for (const e of this.enemies) {
+            if (!e.dead && Math.hypot(e.x - gm.x, e.y - gm.y) < gm.r) {
+              this.damageEnemy(e, sfDmg, '#ffd479', false);
+              const ang = Math.atan2(e.y - gm.y, e.x - gm.x);
+              e.kx = (e.kx || 0) + Math.cos(ang) * 210;
+              e.ky = (e.ky || 0) + Math.sin(ang) * 210;
+            }
+          }
+          this.effects.push({ type: 'hitring', x: gm.x, y: gm.y, t: 0, dur: 0.45, color: '#ffd479', r: gm.r });
+          this.shakeAdd(5);
+          Snd.tone(240, 0.14, 'triangle', 0.08, 95);
+          for (let k = 0; k < 14; k++) {
+            const ka = rnd(TAU);
+            this.particles.push({ x: gm.x, y: gm.y, vx: Math.cos(ka) * rnd(180, 40), vy: Math.sin(ka) * rnd(180, 40), life: 0.55, max: 0.55, size: rnd(4.5, 2), color: k % 2 ? '#ffd479' : '#ff9852', glow: true });
+          }
+          if (this.gems.length < 180) {
+            this.gems.push({ x: gm.x, y: gm.y, vx: 0, vy: 0, xp: 4, magnet: false, golden: true });
+          }
+          if (G.feverT <= 0) G.fever = Math.min(100, (G.fever || 0) + 3);
+          this.gimmicks.splice(i, 1);
+        }
+      } else if (gm.kind === 'geyser') {
         if (!gm.done && gm.t >= gm.dur) {
           gm.done = true;
           this.shakeAdd(7);
@@ -3619,6 +3671,34 @@ const Game = {
 
   hurtPlayer(dmg, srcX, srcY) {
     if (this.invuln > 0 || G.state !== 'play' || this.immortal) return;
+    if (G.aegisReady) {
+      G.aegisReady = false;
+      G.aegisCd = 18;
+      G.aegisBlocks = (G.aegisBlocks || 0) + 1;
+      this.invuln = 1.1;
+      this.flash = 0.45;
+      this.flashColor = '#7fe6ff';
+      this.shakeAdd(9);
+      Snd.codex();
+      this.popup('🛡️ 방패 방어!', this.px, this.py - 30, '#96f0ff');
+      this.effects.push({ type: 'hitring', x: this.px, y: this.py, t: 0, dur: 0.48, color: '#7fe6ff', r: 155 });
+      const aegisDmg = 30 + G.level * 6;
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        if (Math.hypot(e.x - this.px, e.y - this.py) < 155) {
+          this.damageEnemy(e, aegisDmg, '#96f0ff', false);
+          const ang = Math.atan2(e.y - this.py, e.x - this.px);
+          e.kx = (e.kx || 0) + Math.cos(ang) * 280;
+          e.ky = (e.ky || 0) + Math.sin(ang) * 280;
+        }
+      }
+      for (let i = 0; i < 20; i++) {
+        const a = rnd(TAU);
+        this.particles.push({ x: this.px, y: this.py, vx: Math.cos(a) * rnd(210, 60), vy: Math.sin(a) * rnd(210, 60), life: 0.5, max: 0.5, size: rnd(4.5, 2), color: '#96f0ff', glow: true });
+      }
+      UI.toast('🛡️ 수호 방패 발동 · 반격 충격파!', 'cyan');
+      return;
+    }
     G.hp -= dmg;
     this.invuln = 0.6;
     this.flash = 0.55;
@@ -5474,7 +5554,19 @@ function drawGimmicks() {
     const prog = clamp(gm.t / gm.dur, 0, 1);
     ctx.save();
     ctx.translate(gm.x, gm.y);
-    if (gm.kind === 'geyser') {
+    if (gm.kind === 'starfall') {
+      ctx.fillStyle = 'rgba(255,212,121,.14)';
+      ctx.beginPath(); ctx.arc(0, 0, gm.r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,212,121,.82)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(0, 0, gm.r, 0, TAU); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,166,77,.28)';
+      ctx.beginPath(); ctx.arc(0, 0, gm.r * prog, 0, TAU); ctx.fill();
+      const dropY = -260 * (1 - prog);
+      ctx.strokeStyle = 'rgba(255,235,170,.9)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(dropY * 0.25, dropY); ctx.lineTo(0, 0); ctx.stroke();
+      ctx.fillStyle = '#fff1be';
+      ctx.beginPath(); ctx.arc(dropY * 0.25, dropY, 7, 0, TAU); ctx.fill();
+    } else if (gm.kind === 'geyser') {
       ctx.fillStyle = 'rgba(255,100,40,.14)';
       ctx.beginPath(); ctx.arc(0, 0, gm.r, 0, TAU); ctx.fill();
       ctx.strokeStyle = 'rgba(255,138,61,.75)'; ctx.lineWidth = 2;
@@ -6547,6 +6639,13 @@ function drawPlayer() {
   ctx.beginPath(); ctx.ellipse(0, 0, 30, 10.5, 0, 0, TAU); ctx.stroke();
   ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.ellipse(0, 0, 21, 7.4, 0, 0, TAU); ctx.stroke();
+  if (P.aegisReady) {
+    ctx.strokeStyle = 'rgba(127,230,255,.72)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.ellipse(0, -14, 24, 16, 0, 0, TAU); ctx.stroke();
+    const ox = Math.cos(T * 2.6) * 24, oy = -14 + Math.sin(T * 2.6) * 16;
+    ctx.fillStyle = '#96f0ff';
+    ctx.beginPath(); ctx.arc(ox, oy, 3.8, 0, TAU); ctx.fill();
+  }
   ctx.rotate(T * .7);
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * TAU;
@@ -7521,7 +7620,7 @@ function boot() {
       levelUp() { G.level++; UI.showLevelCards(); },
       setStage(st) { Game.stage = st; G.time = Math.max(G.time, STAGES[st].at + 1); return Game.stage; },
       spawnGimmick(kind) { const gm = { kind: kind || 'geyser', x: Game.px + 120, y: Game.py, t: 0, dur: 1.35, r: 92, done: false }; Game.gimmicks.push(gm); return Game.gimmicks.length; },
-      gimmicksCount() { return (Game.gimmicks || []).length; },
+      gimmicksCount() { return (Game.gimmicks || []).length; }, triggerStarfall() { G.starfallT = 0.01; return true; }, aegisState() { return { ready: !!G.aegisReady, blocks: G.aegisBlocks || 0, starfall: G.starfallCount || 0 }; },
       feverState() { return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; },
       addFever(n) { Game.gainFever(n || 100); return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; },
       spawnChest(isBoss, tier) { Game.drops.push({ x: Game.px, y: Game.py, type: 'chest', boss: !!isBoss, forceTier: tier || 0, t: 0, ph: 0 }); },
