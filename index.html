@@ -1809,7 +1809,7 @@ const G = {
   hurtDir: null,
   endless: 0, perfect: 0,
   fever: 0, feverT: 0, feverCount: 0,
-  chestCount: 0, magnetPullT: 0, rerolls: 2, rerollUsed: 0, awakened: [false, false, false, false], slotDmg: [0, 0, 0, 0], awakenedCount: 0, aegisReady: true, aegisCd: 0, aegisBlocks: 0, starfallT: 14, starfallCount: 0,
+  chestCount: 0, magnetPullT: 0, rerolls: 2, rerollUsed: 0, awakened: [false, false, false, false], slotDmg: [0, 0, 0, 0], awakenedCount: 0, aegisReady: true, aegisCd: 0, aegisBlocks: 0, starfallT: 14, starfallCount: 0, bloodlustT: 0, bloodlustCd: 0, bloodlustCount: 0, eliteMagnetCount: 0,
   freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0, swarmCount: 0, rubyCount: 0, milestoneCount: 0, pincerCount: 0, jackpotCount: 0, stampedeCount: 0, counterNovaCount: 0,
   started: false
 };
@@ -1838,7 +1838,7 @@ function resetRun() {
   G.endless = 0; G.perfect = 0;
   G.fever = 0; G.feverT = 0; G.feverCount = 0;
   G.roastCount = 0;
-  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0; G.jackpotCount = 0; G.stampedeCount = 0; G.counterNovaCount = 0; G.overloadCount = 0; G.mergedGemCount = 0; G.bossSurgeCount = 0; G.goldenKills = 0; G.rerolls = 2; G.rerollUsed = 0; G.awakened = [false, false, false, false]; G.slotDmg = [0, 0, 0, 0]; G.awakenedCount = 0; G.switchBoostT = 0; G.switchBoostCd = 0; G.switchResCount = 0; G._bossWarnedWave = -1; G.aegisReady = true; G.aegisCd = 0; G.aegisBlocks = 0; G.starfallT = 14; G.starfallCount = 0;
+  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0; G.jackpotCount = 0; G.stampedeCount = 0; G.counterNovaCount = 0; G.overloadCount = 0; G.mergedGemCount = 0; G.bossSurgeCount = 0; G.goldenKills = 0; G.rerolls = 2; G.rerollUsed = 0; G.awakened = [false, false, false, false]; G.slotDmg = [0, 0, 0, 0]; G.awakenedCount = 0; G.switchBoostT = 0; G.switchBoostCd = 0; G.switchResCount = 0; G._bossWarnedWave = -1; G.aegisReady = true; G.aegisCd = 0; G.aegisBlocks = 0; G.starfallT = 14; G.starfallCount = 0; G.bloodlustT = 0; G.bloodlustCd = 0; G.bloodlustCount = 0; G.eliteMagnetCount = 0;
   G.started = false;
   if (G.buff) { G.buff.power = 0; G.buff.haste = 0; G.buff.regen = 0; }
   rebuildSkills();
@@ -2429,6 +2429,7 @@ const UI = {
       if (G.buff.haste >= 0.5) chips.push(`<span class="buffchip haste">⚡ 공속 +50% ${Math.ceil(G.buff.haste)}s</span>`);
       if (G.switchBoostT >= 0.3) chips.push(`<span class="buffchip haste">🔀 전환 공명 +22% ${Math.ceil(G.switchBoostT)}s</span>`);
       if (G.aegisReady) chips.push(`<span class="buffchip haste">🛡️ 수호 방패</span>`);
+      if (G.bloodlustT >= 0.3) chips.push(`<span class="buffchip">🩸 피의 갈증 ${Math.ceil(G.bloodlustT)}s</span>`);
       if (G.buff.regen >= 0.5) chips.push(`<span class="buffchip regen">💚 재생 ${Math.ceil(G.buff.regen)}s</span>`);
       const nextHtml = chips.join('');
       if (bb._last !== nextHtml) { bb.innerHTML = nextHtml; bb._last = nextHtml; }
@@ -3065,6 +3066,7 @@ const UI = {
       (G.switchResCount > 0 ? `<div class="go-b">전환 공명<b>${G.switchResCount}회</b></div>` : '') +
       (G.aegisBlocks > 0 ? `<div class="go-b">방패 방어<b>${G.aegisBlocks}회</b></div>` : '') +
       (G.starfallCount > 0 ? `<div class="go-b">별똥별<b>${G.starfallCount}회</b></div>` : '') +
+      (G.bloodlustCount > 0 ? `<div class="go-b">피의 갈증<b>${G.bloodlustCount}회</b></div>` : '') +
       `<div class="go-b">별빛 제단<b>${G.altarUses || 0}회</b></div>` +
       `<div class="go-b">피버 발동<b>${G.feverCount || 0}회</b></div>` +
       (G.roastCount > 0 ? `<div class="go-b">통닭 섭취<b>${G.roastCount}마리</b></div>` : '') +
@@ -3547,6 +3549,33 @@ const Game = {
       }
     }
 
+    /* v36 Bloodlust crisis rune (HP <= 35%, 26s CD) */
+    if (G.bloodlustT > 0) G.bloodlustT = Math.max(0, G.bloodlustT - dt);
+    if (G.bloodlustCd > 0) G.bloodlustCd = Math.max(0, G.bloodlustCd - dt);
+    if (G.hp > 0 && G.hp / G.maxhp <= 0.35 && G.bloodlustT <= 0 && G.bloodlustCd <= 0) {
+      G.bloodlustT = 5.5;
+      G.bloodlustCd = 26;
+      G.bloodlustCount = (G.bloodlustCount || 0) + 1;
+      const blDmg = 22 + G.level * 4;
+      this.effects.push({ type: 'hitring', x: this.px, y: this.py, t: 0, dur: 0.45, color: '#f43f5e', r: 135 });
+      for (const e of this.enemies) {
+        if (!e.dead && Math.hypot(e.x - this.px, e.y - this.py) < 135) {
+          this.damageEnemy(e, blDmg, { color: '#fb7185' });
+          const ang = Math.atan2(e.y - this.py, e.x - this.px);
+          e.kx = (e.kx || 0) + Math.cos(ang) * 240;
+          e.ky = (e.ky || 0) + Math.sin(ang) * 240;
+        }
+      }
+      for (let i = 0; i < 18; i++) {
+        const a = rnd(TAU);
+        this.particles.push({ x: this.px, y: this.py, vx: Math.cos(a) * rnd(200, 60), vy: Math.sin(a) * rnd(200, 60), life: 0.45, max: 0.45, size: rnd(4.5, 2), color: '#fb7185', glow: true });
+      }
+      this.popup('🩸 피의 갈증!', this.px, this.py - 46, '#fb7185', true);
+      UI.toast('🩸 피의 갈증 발동! 5.5초간 공격 +25% · 처치 흡혈', 'red');
+      Snd.tone(440, .14, 'sawtooth', .06, 880);
+      this.shakeAdd(5);
+    }
+
     /* v35 Aegis Shield recharge */
     if (!G.aegisReady) {
       G.aegisCd = (G.aegisCd || 18) - dt;
@@ -3845,7 +3874,7 @@ const Game = {
   damageEnemy(e, dmg, opts) {
     if (!e || e.dead) return;
     opts = opts || {};
-    let amt = Math.max(1, dmg);
+    let amt = Math.max(1, dmg * (G.bloodlustT > 0 ? 1.25 : 1));
     let crit = !!opts.crit;
     if (!crit && opts.canCrit) {
       const cc = clamp((G.critChance || 0.05) + (opts.critChance || 0), 0, 0.85);
@@ -3970,7 +3999,14 @@ const Game = {
       UI.toast('🔥 ' + G.combo + ' 콤보 돌파! (피버 +20%)', 'gold');
     }
     const isBoss = e.boss, isElite = e.elite;
-    if (isElite && !isBoss) this.popup('👑 정예 처치!', e.x, e.y - 34, '#fde047', true);
+    if (G.bloodlustT > 0 && G.hp > 0) {
+      G.hp = Math.min(G.maxhp, G.hp + 2);
+    }
+    if (isElite && !isBoss) {
+      G.magnetPullT = Math.max(G.magnetPullT || 0, 2.2);
+      G.eliteMagnetCount = (G.eliteMagnetCount || 0) + 1;
+      this.popup('👑 정예 처치! 🧲', e.x, e.y - 34, '#fde047', true);
+    }
     this.shakeAdd(isBoss ? 20 : isElite ? 6 : 1.5);
     if (isBoss || isElite) this.hitstop = Math.max(this.hitstop, 0.08);
     if (isBoss) this.slowT = Math.max(this.slowT, 0.42);
@@ -7620,7 +7656,7 @@ function boot() {
       levelUp() { G.level++; UI.showLevelCards(); },
       setStage(st) { Game.stage = st; G.time = Math.max(G.time, STAGES[st].at + 1); return Game.stage; },
       spawnGimmick(kind) { const gm = { kind: kind || 'geyser', x: Game.px + 120, y: Game.py, t: 0, dur: 1.35, r: 92, done: false }; Game.gimmicks.push(gm); return Game.gimmicks.length; },
-      gimmicksCount() { return (Game.gimmicks || []).length; }, triggerStarfall() { G.starfallT = 0.01; return true; }, aegisState() { return { ready: !!G.aegisReady, blocks: G.aegisBlocks || 0, starfall: G.starfallCount || 0 }; },
+      gimmicksCount() { return (Game.gimmicks || []).length; }, triggerStarfall() { G.starfallT = 0.01; return true; }, aegisState() { return { ready: !!G.aegisReady, blocks: G.aegisBlocks || 0, starfall: G.starfallCount || 0 }; }, triggerBloodlust() { G.hp = Math.max(1, Math.floor(G.maxhp * 0.25)); G.bloodlustT = 0; G.bloodlustCd = 0; return true; }, bloodlustState() { return { t: +(G.bloodlustT || 0).toFixed(2), cd: +(G.bloodlustCd || 0).toFixed(2), count: G.bloodlustCount || 0, eliteMagnet: G.eliteMagnetCount || 0 }; },
       feverState() { return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; },
       addFever(n) { Game.gainFever(n || 100); return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; },
       spawnChest(isBoss, tier) { Game.drops.push({ x: Game.px, y: Game.py, type: 'chest', boss: !!isBoss, forceTier: tier || 0, t: 0, ph: 0 }); },
