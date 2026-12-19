@@ -220,7 +220,7 @@ button:active{transform:scale(.97)}
 .start-hint b{color:#ffe0a0}
 
 /* toasts */
-#toasts{position:absolute;left:50%;top:calc(26% + var(--safe-t));transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:100%}
+#toasts{position:fixed;left:50%;top:calc(26% + var(--safe-t));transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:100%;z-index:60}
 .toast{padding:7px 14px;border-radius:999px;font-size:11.5px;font-weight:800;letter-spacing:.03em;color:#fff;background:rgba(10,8,20,.9);
   border:1px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.6);animation:toastIn .26s ease-out both;white-space:nowrap}
 .toast.gold{color:#ffe6a8;border-color:rgba(242,205,133,.5);box-shadow:0 0 26px rgba(240,190,80,.35),0 8px 24px rgba(0,0,0,.6)}
@@ -668,8 +668,8 @@ button:active{transform:scale(.97)}
   <button class="fab" id="btnDash" aria-label="대시"><b>»</b><em>대시</em><span class="cd" id="dashcd"></span></button>
   <div id="joy"><div class="ring"></div><div class="knob"></div></div>
   <div id="hint" class="start-hint"></div>
-  <div id="toasts"></div>
 </div>
+<div id="toasts"></div>
 
 <div id="banner"><div class="bnum" id="bnum">STAGE I</div><div class="bname" id="bname">고대 석판 회랑</div><div class="bsub" id="bsub">RUINS OF THE FIRST CIRCLE</div><div class="bline"></div></div>
 
