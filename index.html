@@ -257,7 +257,7 @@ button:active{transform:scale(.97)}
   font-size:14px;color:#e8e0ff;display:flex;align-items:center;justify-content:center;flex:none}
 .panel-body{padding:12px 14px 18px;overflow:auto;-webkit-overflow-scrolling:touch;flex:1;min-height:0;overscroll-behavior:contain}
 .panel-foot{padding:10px 14px calc(11px + var(--safe-b));border-top:1px solid rgba(255,255,255,.07);
-  background:rgba(5,4,10,.55);display:flex;gap:8px;align-items:center;flex:none}
+  background:rgba(5,4,10,.55);display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex:none}
 .btn{border-radius:11px;padding:11px 16px;font-size:13px;font-weight:800;letter-spacing:.03em;color:#f2ecff;
   border:1px solid rgba(255,255,255,.14);background:linear-gradient(180deg,rgba(66,54,110,.85),rgba(26,20,46,.95));
   box-shadow:0 5px 16px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.1);min-height:44px}
@@ -823,6 +823,7 @@ button:active{transform:scale(.97)}
     <div class="panel-foot">
       <button class="btn ghost" id="btnGoTitle">처음으로</button>
       <button class="btn ghost" id="btnGoCodex">📖 도감</button>
+      <button class="btn ghost" id="btnGoCard">📸 빌드 카드</button>
       <button class="btn gold" id="btnRetry" style="margin-left:auto">다시 도전</button>
     </div>
   </div>
@@ -2075,6 +2076,7 @@ const UI = {
     $('btnRetry').addEventListener('click', () => { this.hide('gameover'); Game.start(); });
     $('btnGoTitle').addEventListener('click', () => { this.hide('gameover'); Game.toTitle(); });
     $('btnGoCodex').addEventListener('click', () => { this.hide('gameover'); this.openCodex(); });
+    if ($('btnGoCard')) $('btnGoCard').addEventListener('click', () => this.saveBuildCard());
     if ($('lvReroll')) $('lvReroll').addEventListener('click', () => this.rerollLevelCards());
     try { G.muted = localStorage.getItem('sf_muted') === '1'; } catch (e) {}
     Snd.muted = G.muted;
@@ -3117,6 +3119,196 @@ const UI = {
     if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
     if (n >= 1e4) return (n / 1e3).toFixed(1) + 'K';
     return String(Math.round(n));
+  },
+  buildCardDataUrl() {
+    const cv = document.createElement('canvas');
+    cv.width = 900; cv.height = 1200;
+    const c = cv.getContext('2d');
+    const bg = c.createLinearGradient(0, 0, 900, 1200);
+    bg.addColorStop(0, '#0b0818');
+    bg.addColorStop(0.55, '#130e2b');
+    bg.addColorStop(1, '#07050f');
+    c.fillStyle = bg;
+    c.fillRect(0, 0, 900, 1200);
+
+    // 은은한 네온 오라
+    const glow1 = c.createRadialGradient(180, 180, 10, 180, 180, 340);
+    glow1.addColorStop(0, 'rgba(139,92,246,0.26)');
+    glow1.addColorStop(1, 'rgba(139,92,246,0)');
+    c.fillStyle = glow1; c.fillRect(0, 0, 900, 600);
+    const glow2 = c.createRadialGradient(730, 960, 10, 730, 960, 360);
+    glow2.addColorStop(0, 'rgba(245,158,11,0.18)');
+    glow2.addColorStop(1, 'rgba(245,158,11,0)');
+    c.fillStyle = glow2; c.fillRect(0, 500, 900, 700);
+
+    const rr = (x, y, w, h, r) => {
+      c.beginPath();
+      c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r);
+      c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r);
+      c.arcTo(x, y, x + w, y, r); c.closePath();
+    };
+
+    // 외곽 카드 프레임
+    rr(28, 28, 844, 1144, 28);
+    c.strokeStyle = 'rgba(245,158,11,0.35)';
+    c.lineWidth = 2;
+    c.stroke();
+
+    // 헤더
+    c.fillStyle = '#fbbf24';
+    c.font = '800 22px system-ui, sans-serif';
+    c.fillText('✦ SPELL FORGE · BUILD CARD', 64, 88);
+
+    const rankScore = (G.time || 0) * 1.1 + (G.kills || 0) * 0.45 + (G.level || 1) * 12 + (G.bossKills || 0) * 45 + (G.perfect || 0) * 18;
+    const rankGrade = rankScore >= 520 ? 'S' : rankScore >= 290 ? 'A' : rankScore >= 140 ? 'B' : 'C';
+    const rankColors = { S: '#fbbf24', A: '#a78bfa', B: '#38bdf8', C: '#94a3b8' };
+
+    // 랭크 배지
+    rr(720, 52, 116, 116, 22);
+    c.fillStyle = 'rgba(255,255,255,0.05)'; c.fill();
+    c.strokeStyle = rankColors[rankGrade]; c.lineWidth = 3; c.stroke();
+    c.fillStyle = rankColors[rankGrade];
+    c.font = '900 58px system-ui, sans-serif';
+    c.textAlign = 'center';
+    c.fillText(rankGrade, 778, 122);
+    c.font = '700 16px system-ui, sans-serif';
+    c.fillStyle = '#cbd5e1';
+    c.fillText('RANK', 778, 150);
+    c.textAlign = 'left';
+
+    c.fillStyle = '#f8fafc';
+    c.font = '900 44px system-ui, sans-serif';
+    c.fillText('오늘의 마법 빌드', 64, 148);
+    c.fillStyle = '#94a3b8';
+    c.font = '600 20px system-ui, sans-serif';
+    const synCount = Object.keys((Codex && Codex.data && Codex.data.recipes) || {}).length;
+    c.fillText(`발견 시너지 ${synCount}/25 · 보스 격파 ${G.bossKills || 0}회`, 64, 184);
+
+    // 4칸 스탯
+    const stats = [
+      ['생존 시간', fmtTime(G.time || 0)],
+      ['총 처치', `${G.kills || 0}마리`],
+      ['도달 레벨', `LV ${G.level || 1}`],
+      ['최고 콤보', `${G.bestCombo || 0}x`],
+    ];
+    stats.forEach((st, idx) => {
+      const x = 64 + idx * 196, y = 224, w = 182, h = 112;
+      rr(x, y, w, h, 18);
+      c.fillStyle = 'rgba(255,255,255,0.05)'; c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 1.5; c.stroke();
+      c.fillStyle = '#94a3b8'; c.font = '700 18px system-ui, sans-serif';
+      c.fillText(st[0], x + 18, y + 36);
+      c.fillStyle = '#f8fafc'; c.font = '900 30px system-ui, sans-serif';
+      c.fillText(st[1], x + 18, y + 84);
+    });
+
+    // MVP 박스
+    let mvpName = '—', mvpDmg = 0, totalDmg = 0;
+    for (const k in G.dmgBySkill) {
+      totalDmg += G.dmgBySkill[k];
+      if (G.dmgBySkill[k] > mvpDmg) { mvpDmg = G.dmgBySkill[k]; mvpName = k; }
+    }
+    const share = totalDmg > 0 ? Math.round(mvpDmg / totalDmg * 100) : 0;
+    rr(64, 362, 772, 92, 18);
+    c.fillStyle = 'rgba(245,158,11,0.12)'; c.fill();
+    c.strokeStyle = 'rgba(245,158,11,0.4)'; c.lineWidth = 1.5; c.stroke();
+    c.fillStyle = '#fbbf24'; c.font = '800 18px system-ui, sans-serif';
+    c.fillText('👑 MVP 마법', 88, 398);
+    c.fillStyle = '#ffffff'; c.font = '900 28px system-ui, sans-serif';
+    c.fillText(mvpName, 88, 434);
+    c.textAlign = 'right';
+    c.fillStyle = '#fde68a'; c.font = '800 24px system-ui, sans-serif';
+    c.fillText(totalDmg > 0 ? `${share}% · ${this.shortNum(mvpDmg)} DMG` : '기록 없음', 812, 424);
+    c.textAlign = 'left';
+
+    // 장착 슬롯 3개
+    c.fillStyle = '#cbd5e1'; c.font = '800 20px system-ui, sans-serif';
+    c.fillText('장착 마법 조합', 64, 496);
+    for (let i = 0; i < 3; i++) {
+      const y = 516 + i * 134;
+      rr(64, y, 772, 118, 18);
+      const sl = G.slots[i];
+      const has = sl && sl.cores && sl.cores.length;
+      c.fillStyle = has ? 'rgba(139,92,246,0.11)' : 'rgba(255,255,255,0.03)';
+      c.fill();
+      c.strokeStyle = has ? 'rgba(167,139,250,0.4)' : 'rgba(255,255,255,0.08)';
+      c.lineWidth = 1.5; c.stroke();
+      if (!has) {
+        c.fillStyle = '#64748b'; c.font = '700 22px system-ui, sans-serif';
+        c.fillText(`슬롯 ${i + 1} · 비어 있음`, 90, y + 66);
+        continue;
+      }
+      const recs = typeof matchedRecipes === 'function' ? matchedRecipes(sl) : [];
+      const syn = recs.length ? recs[0].name : null;
+      const coreNames = sl.cores.map((k) => (CORES[k] ? CORES[k].name : k)).join(' + ');
+      const elemNames = (sl.elems || []).map((k) => (ELEMENTS[k] ? ELEMENTS[k].name : k)).join(' · ') || '무속성';
+      const runeNames = (sl.runes || []).map((k) => (RUNES[k] ? RUNES[k].name : k)).join(' · ') || '룬 없음';
+      const dps = typeof slotDps === 'function' ? Math.round(slotDps(sl)) : 0;
+
+      c.fillStyle = syn ? '#fbbf24' : '#f8fafc';
+      c.font = '900 26px system-ui, sans-serif';
+      c.fillText(`${i + 1}. ${syn ? '✦ ' + syn : coreNames}`, 90, y + 48);
+
+      c.fillStyle = '#cbd5e1';
+      c.font = '600 19px system-ui, sans-serif';
+      c.fillText(`코어: ${coreNames}  |  속성: ${elemNames}  |  룬: ${runeNames}`, 90, y + 86);
+
+      c.textAlign = 'right';
+      c.fillStyle = '#a78bfa';
+      c.font = '800 22px system-ui, sans-serif';
+      c.fillText(`${dps} DPS`, 812, y + 50);
+      c.textAlign = 'left';
+    }
+
+    // 하이라이트 배지
+    const pills = [
+      `완벽 회피 ${G.perfect || 0}`,
+      `원소 과부하 ${G.overloadCount || 0}`,
+      `전환 공명 ${G.switchResCount || 0}`,
+      `방패 방어 ${G.aegisBlocks || 0}`,
+      `별똥별 ${G.starfallCount || 0}`,
+      `피의 갈증 ${G.bloodlustCount || 0}`,
+    ];
+    c.fillStyle = '#cbd5e1'; c.font = '800 20px system-ui, sans-serif';
+    c.fillText('전투 하이라이트', 64, 954);
+    pills.forEach((txt, idx) => {
+      const col = idx % 3, row = Math.floor(idx / 3);
+      const x = 64 + col * 262, y = 974 + row * 56, w = 248, h = 44;
+      rr(x, y, w, h, 12);
+      c.fillStyle = 'rgba(255,255,255,0.06)'; c.fill();
+      c.strokeStyle = 'rgba(255,255,255,0.12)'; c.lineWidth = 1; c.stroke();
+      c.fillStyle = '#e2e8f0'; c.font = '700 18px system-ui, sans-serif';
+      c.textAlign = 'center';
+      c.fillText(txt, x + w / 2, y + 28);
+      c.textAlign = 'left';
+    });
+
+    // 푸터 워터마크
+    c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
+    c.fillText('jini5098.github.io/spell-forge', 64, 1134);
+    c.textAlign = 'right';
+    c.fillText('SPELL FORGE v37', 836, 1134);
+    c.textAlign = 'left';
+    return cv.toDataURL('image/png');
+  },
+  saveBuildCard() {
+    try {
+      const url = this.buildCardDataUrl();
+      const rankScore = (G.time || 0) * 1.1 + (G.kills || 0) * 0.45 + (G.level || 1) * 12 + (G.bossKills || 0) * 45 + (G.perfect || 0) * 18;
+      const rankGrade = rankScore >= 520 ? 'S' : rankScore >= 290 ? 'A' : rankScore >= 140 ? 'B' : 'C';
+      const fname = `spell-forge-${rankGrade}-${fmtTime(G.time || 0).replace(':', '')}.png`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fname;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => a.remove(), 1000);
+      this.toast('📸 빌드 카드 PNG를 저장했어요!', 'gold');
+    } catch (e) {
+      console.error('saveBuildCard error:', e);
+      this.toast('빌드 카드 생성 중 오류가 났어요', 'rose');
+    }
   },
   drawChart() {
     const c = $('gochart');
@@ -7657,6 +7849,7 @@ function boot() {
       setStage(st) { Game.stage = st; G.time = Math.max(G.time, STAGES[st].at + 1); return Game.stage; },
       spawnGimmick(kind) { const gm = { kind: kind || 'geyser', x: Game.px + 120, y: Game.py, t: 0, dur: 1.35, r: 92, done: false }; Game.gimmicks.push(gm); return Game.gimmicks.length; },
       gimmicksCount() { return (Game.gimmicks || []).length; }, triggerStarfall() { G.starfallT = 0.01; return true; }, aegisState() { return { ready: !!G.aegisReady, blocks: G.aegisBlocks || 0, starfall: G.starfallCount || 0 }; }, triggerBloodlust() { G.hp = Math.max(1, Math.floor(G.maxhp * 0.25)); G.bloodlustT = 0; G.bloodlustCd = 0; return true; }, bloodlustState() { return { t: +(G.bloodlustT || 0).toFixed(2), cd: +(G.bloodlustCd || 0).toFixed(2), count: G.bloodlustCount || 0, eliteMagnet: G.eliteMagnetCount || 0 }; },
+      buildCardDataUrl() { return UI.buildCardDataUrl(); },
       feverState() { return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; },
       addFever(n) { Game.gainFever(n || 100); return { fever: Math.round(G.fever || 0), feverT: +(G.feverT || 0).toFixed(2), feverCount: G.feverCount || 0 }; },
       spawnChest(isBoss, tier) { Game.drops.push({ x: Game.px, y: Game.py, type: 'chest', boss: !!isBoss, forceTier: tier || 0, t: 0, ph: 0 }); },
