@@ -2043,6 +2043,45 @@ function previewGain(type, key) {
 /* ============================================================
    UI
    ============================================================ */
+const Achievements = {
+  KEY: 'sf_ach_v38',
+  DEFS: [
+    { id: 'first_forge', name: '첫 마법 벼리기', icon: '✦' },
+    { id: 'codex_3', name: '도감 수집가', icon: '📖' },
+    { id: 'awakened', name: '각성의 불꽃', icon: '⚡' },
+    { id: 'combo_30', name: '30콤보 폭주', icon: '🔥' },
+    { id: 'boss_slayer', name: '보스·정예 사냥꾼', icon: '💀' },
+    { id: 'card_keeper', name: '기록의 마법사', icon: '📸' },
+  ],
+  load() {
+    try { return JSON.parse(localStorage.getItem(this.KEY) || '{}') || {}; } catch (e) { return {}; }
+  },
+  save(map) {
+    try { localStorage.setItem(this.KEY, JSON.stringify(map)); } catch (e) {}
+  },
+  unlock(id, silent) {
+    const map = this.load();
+    if (map[id]) return false;
+    map[id] = Date.now();
+    this.save(map);
+    const def = this.DEFS.find((d) => d.id === id);
+    if (def && !silent && typeof UI !== 'undefined' && UI.toast) {
+      UI.toast(`🏆 업적 달성 · ${def.icon} ${def.name}`, 'gold');
+    }
+    return true;
+  },
+  evaluate(silent) {
+    const synCount = Object.keys((typeof Codex !== 'undefined' && Codex.data && Codex.data.recipes) || {}).length;
+    if (synCount >= 1 || (G.slots || []).some((s) => s && s.cores && s.cores.length > 0)) this.unlock('first_forge', silent);
+    if (synCount >= 3) this.unlock('codex_3', silent);
+    if ((G.awakenedCount || 0) >= 1) this.unlock('awakened', silent);
+    if ((G.bestCombo || 0) >= 30) this.unlock('combo_30', silent);
+    if ((G.bossKills || 0) >= 1 || (G.kills || 0) >= 50) this.unlock('boss_slayer', silent);
+    const map = this.load();
+    return this.DEFS.map((d) => ({ ...d, done: !!map[d.id] }));
+  }
+};
+
 const UI = {
   craftSlot: 0,
   lastHud: {},
@@ -3057,8 +3096,11 @@ const UI = {
     }
     const rankScore = (G.time || 0) * 1.1 + (G.kills || 0) * 0.45 + (G.level || 1) * 12 + (G.bossKills || 0) * 45 + (G.perfect || 0) * 18;
     const rankGrade = rankScore >= 520 ? 'S' : rankScore >= 290 ? 'A' : rankScore >= 140 ? 'B' : 'C';
+    const achList = Achievements.evaluate(true);
+    const achUnlocked = achList.filter((a) => a.done).length;
     if ($('go-badges')) $('go-badges').innerHTML =
       `<div class="go-b">런 등급<b>${rankGrade} 랭크</b></div>` +
+      `<div class="go-b">모험가 업적<b>${achUnlocked}/6</b></div>` +
       `<div class="go-b">완벽 회피<b>${G.perfect || 0}회</b></div>` +
       (G.counterNovaCount > 0 ? `<div class="go-b">회피 반격<b>${G.counterNovaCount}회</b></div>` : '') +
       `<div class="go-b">발견 시너지<b>${synCount}/25</b></div>` +
@@ -3284,15 +3326,17 @@ const UI = {
     });
 
     // 푸터 워터마크
+    const achDone = Achievements.evaluate(true).filter((a) => a.done).length;
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText('SPELL FORGE v37', 836, 1134);
+    c.fillText(`SPELL FORGE v38 · 업적 ${achDone}/6`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
   saveBuildCard() {
     try {
+      Achievements.unlock('card_keeper');
       const url = this.buildCardDataUrl();
       const rankScore = (G.time || 0) * 1.1 + (G.kills || 0) * 0.45 + (G.level || 1) * 12 + (G.bossKills || 0) * 45 + (G.perfect || 0) * 18;
       const rankGrade = rankScore >= 520 ? 'S' : rankScore >= 290 ? 'A' : rankScore >= 140 ? 'B' : 'C';
