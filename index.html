@@ -591,6 +591,8 @@ button:active{transform:scale(.97)}
 /* pause */
 .pause-list{display:flex;flex-direction:column;gap:8px}
 .pause-slots{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:2px}
+.pause-keys{font-size:10px;color:#94a3b8;text-align:center;line-height:1.55;margin-top:4px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.1)}
+.pause-keys b{color:#e2e8f0;font-weight:700}
 .ps-chip{font-size:10px;padding:3px 7px;border-radius:7px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#e2e8f0}
 .ps-chip.act{border-color:rgba(165,180,252,.55);background:rgba(99,102,241,.18);color:#fff}
 .pause-note{font-size:10.5px;color:var(--dim);line-height:1.5;text-align:center;margin-top:2px}
@@ -693,7 +695,7 @@ button:active{transform:scale(.97)}
 <div id="title" class="screen">
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v57</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v58</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -834,6 +836,7 @@ button:active{transform:scale(.97)}
         <button class="btn ghost" id="btnQuit">포기하고 처음으로</button>
         <div class="pause-note" id="pausestats"></div>
         <div class="pause-slots" id="pauseslots"></div>
+        <div class="pause-keys" id="pausekeys"></div>
       </div>
     </div>
   </div>
@@ -1100,6 +1103,7 @@ const Input = {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'Tab'].includes(k)) e.preventDefault();
       if (e.repeat) return;
       this.keys[k.toLowerCase()] = true;
+      if (G.state === 'chest' && (k === ' ' || k === 'Enter')) { UI.closeChest(); return; }
       if (k === ' ') this.dashReq = true;
       if (k === 'Tab' || k.toLowerCase() === 'c') { UI.toggleCraft(); }
       if (k.toLowerCase() === 'm') UI.toggleSound();
@@ -2222,7 +2226,7 @@ const UI = {
   show(id) { $(id).classList.remove('hidden'); },
   hide(id) { $(id).classList.add('hidden'); },
   modalOpen() {
-    return ['levelup', 'craft', 'pause', 'gameover', 'codex'].some((id) => !$(id).classList.contains('hidden'));
+    return ['levelup', 'craft', 'pause', 'gameover', 'codex', 'chestmodal', 'achModal'].some((id) => !$(id).classList.contains('hidden'));
   },
   showHint(txt) {
     const el = $('hint');
@@ -2285,6 +2289,7 @@ const UI = {
   },
   escape() {
     if (!$('achModal').classList.contains('hidden')) this.closeAch();
+    else if (!$('chestmodal').classList.contains('hidden')) this.closeChest();
     else if (!$('codex').classList.contains('hidden')) this.closeCodex();
     else if (!$('craft').classList.contains('hidden')) this.closeCraft();
     else if (!$('levelup').classList.contains('hidden')) { /* must pick */ }
@@ -2315,6 +2320,13 @@ const UI = {
         const dmgTag = totSlotDmg > 0 ? ` · 딜 ${pct}%` : '';
         return `<span class="ps-chip${sk.idx === G.activeSlot ? ' act' : ''}">${sk.idx + 1}. ${sk.name} (${Math.round(slotDps(G.slots[sk.idx]))}${dmgTag})</span>`;
       }).join('');
+    }
+    const pk = $('pausekeys');
+    if (pk) {
+      const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+      pk.innerHTML = touch
+        ? '<b>드래그</b> 이동 · <b>우측 하단</b> 대시/조합 · <b>하단</b> 슬롯 탭'
+        : '<b>WASD/화살표</b> 이동 · <b>Space</b> 대시 · <b>1~4</b> 슬롯 · <b>Tab/C</b> 조합 · <b>K</b> 도감 · <b>M</b> 사운드';
     }
   },
   pause() {
@@ -2438,6 +2450,11 @@ const UI = {
         <div class="ci">${r.icon}</div>
         <div><div class="ct">${r.title}</div><div class="cd">${r.desc}</div></div>
       </div>`).join('');
+    const claimBtn = $('btnChestClaim');
+    if (claimBtn) {
+      const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+      claimBtn.textContent = touch ? '모두 받기' : '모두 받기 (Space / Enter)';
+    }
     this.show('chestmodal');
     if (t >= 5) {
       [523, 659, 784, 988, 1318].forEach((hz, idx) => setTimeout(() => Snd.tone(hz, .18, 'triangle', .07, hz * 1.06), idx * 75));
@@ -3423,8 +3440,11 @@ const UI = {
     const rankGrade = rankScore >= 520 ? 'S' : rankScore >= 290 ? 'A' : rankScore >= 140 ? 'B' : 'C';
     const achList = Achievements.evaluate(true);
     const achUnlocked = achList.filter((a) => a.done).length;
+    const avgDps = (G.time > 0 && totalDmg > 0) ? Math.round(totalDmg / G.time) : 0;
     if ($('go-badges')) $('go-badges').innerHTML =
       `<div class="go-b">런 등급<b>${rankGrade} 랭크</b></div>` +
+      (totalDmg > 0 ? `<div class="go-b">총 피해량<b>${this.shortNum(totalDmg)}</b></div>` : '') +
+      (avgDps > 0 ? `<div class="go-b">평균 DPS<b>${this.shortNum(avgDps)}</b></div>` : '') +
       `<div class="go-b">모험가 업적<b>${achUnlocked}/6</b></div>` +
       `<div class="go-b">완벽 회피<b>${G.perfect || 0}회</b></div>` +
       (G.counterNovaCount > 0 ? `<div class="go-b">회피 반격<b>${G.counterNovaCount}회</b></div>` : '') +
@@ -3698,7 +3718,7 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v57 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v58 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
@@ -3715,7 +3735,7 @@ const UI = {
     const syns = this.activeSynergies();
     const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
     const lines = [
-      `⚔️ [스펠 포지 v57 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
+      `⚔️ [스펠 포지 v58 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
       syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
     ];
     (G.slots || []).forEach((s, i) => {
