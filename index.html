@@ -686,7 +686,7 @@ button:active{transform:scale(.97)}
 <div id="title" class="screen">
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v41</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v42</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -765,7 +765,7 @@ button:active{transform:scale(.97)}
 <div id="achModal" class="screen modal hidden">
   <div class="panel">
     <div class="panel-head">
-      <h2>🏆 모험가 업적</h2><span class="sub">전투 기록과 도감으로 해금되는 6가지 도전</span>
+      <h2>🏆 모험가 업적</h2><span class="sub" id="achSub">업적 1개당 영구 공격력 +3% 적용</span>
       <button class="x" id="achClose" aria-label="닫기">✕</button>
     </div>
     <div class="panel-body">
@@ -1095,6 +1095,10 @@ const Input = {
       if (k.toLowerCase() === 'k') UI.toggleCodex();
       if (k === 'Escape') UI.escape();
       if (k === 'Enter' && G.state === 'title') Game.start();
+      if (k.toLowerCase() === 'r' && G.state === 'gameover' && $('achModal').classList.contains('hidden') && $('codex').classList.contains('hidden')) {
+        UI.hide('gameover');
+        Game.start();
+      }
       if (k === '1' || k === '2' || k === '3' || k === '4') {
         if (G.state === 'levelup') UI.pickByKey(+k - 1);
         else if (G.state === 'play') Game.setActiveSlot(+k - 1);
@@ -2096,9 +2100,14 @@ const Achievements = {
     this.save(map);
     const def = this.DEFS.find((d) => d.id === id);
     if (def && !silent && typeof UI !== 'undefined' && UI.toast) {
-      UI.toast(`🏆 업적 달성 · ${def.icon} ${def.name}`, 'gold');
+      UI.toast(`🏆 업적 달성 · ${def.icon} ${def.name} (영구 공+${this.bonusPct()}%)`, 'gold');
     }
     return true;
+  },
+  bonusPct() {
+    const map = this.load();
+    const done = this.DEFS.filter((d) => !!map[d.id]).length;
+    return done * 3;
   },
   evaluate(silent) {
     const synCount = Object.keys((typeof Codex !== 'undefined' && Codex.data && Codex.data.recipes) || {}).length;
@@ -2244,7 +2253,8 @@ const UI = {
     if (!G.muted) { Snd.init(); Snd.gem(); }
   },
   escape() {
-    if (!$('codex').classList.contains('hidden')) this.closeCodex();
+    if (!$('achModal').classList.contains('hidden')) this.closeAch();
+    else if (!$('codex').classList.contains('hidden')) this.closeCodex();
     else if (!$('craft').classList.contains('hidden')) this.closeCraft();
     else if (!$('levelup').classList.contains('hidden')) { /* must pick */ }
     else if (!$('pause').classList.contains('hidden')) this.resume();
@@ -2254,7 +2264,8 @@ const UI = {
     $('pausesub').textContent = fmtTime(G.time) + ' · 구역 ' + STAGES[G.stage].num;
     const _act = G.equipped.find((sk) => sk.idx === G.activeSlot) || G.equipped[0];
     const _syn = Object.keys((Codex && Codex.data && Codex.data.recipes) || {}).length;
-    $('pausestats').innerHTML = '처치 <b>' + G.kills + '</b> · 레벨 <b>' + G.level + '</b> · DPS <b>' + Math.round(teamDps()) + '</b><br><span style="color:#a5b4fc">활성: ' + (_act ? _act.name : '없음') + '</span> · 시너지 <b>' + _syn + '/25</b>';
+    const _achPct = Achievements.bonusPct();
+    $('pausestats').innerHTML = '처치 <b>' + G.kills + '</b> · 레벨 <b>' + G.level + '</b> · DPS <b>' + Math.round(teamDps()) + '</b><br><span style="color:#a5b4fc">활성: ' + (_act ? _act.name : '없음') + '</span> · 시너지 <b>' + _syn + '/25</b> · 업적 공<b>+' + _achPct + '%</b>';
     const ps = $('pauseslots');
     if (ps) {
       ps.innerHTML = G.equipped.map((sk) => `<span class="ps-chip${sk.idx === G.activeSlot ? ' act' : ''}">${sk.idx + 1}. ${sk.name} (${Math.round(slotDps(G.slots[sk.idx]))})</span>`).join('');
@@ -2272,8 +2283,9 @@ const UI = {
   achBadge() {
     const list = Achievements.evaluate(true);
     const done = list.filter((a) => a.done).length;
+    const pct = Achievements.bonusPct();
     const el = $('achTitleProg');
-    if (el) el.textContent = `${done}/${list.length}`;
+    if (el) el.textContent = pct > 0 ? `${done}/${list.length} · 공+${pct}%` : `${done}/${list.length}`;
   },
   openAch(from = null) {
     this._achReturnTo = from;
@@ -2287,6 +2299,10 @@ const UI = {
       card_keeper: '게임오버에서 빌드 카드 저장하기',
     };
     const list = Achievements.evaluate(true);
+    const done = list.filter((a) => a.done).length;
+    const pct = Achievements.bonusPct();
+    const sub = $('achSub');
+    if (sub) sub.textContent = `달성 ${done}/${list.length} · 영구 공격력 +${pct}% 적용 중 (업적당 +3%)`;
     const body = $('achList');
     if (body) {
       body.innerHTML = list.map((a) => `
@@ -3416,7 +3432,7 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v41 · 업적 ${achDone}/6`, 836, 1134);
+    c.fillText(`SPELL FORGE v42 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
@@ -4567,7 +4583,8 @@ const Game = {
   dmgMul() {
     const synBonus = (typeof Codex !== 'undefined' && Codex.synergies) ? 1 + Codex.synergies.size * 0.015 : 1;
     const swBonus = (G.switchBoostT || 0) > 0 ? 1.22 : 1;
-    return (G.buff.power > 0 ? 1.42 : 1) * synBonus * swBonus;
+    const achBonus = (typeof Achievements !== 'undefined' && Achievements.bonusPct) ? 1 + Achievements.bonusPct() / 100 : 1;
+    return (G.buff.power > 0 ? 1.42 : 1) * synBonus * swBonus * achBonus;
   },
 
   fireSkill(sk) {
