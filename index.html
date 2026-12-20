@@ -686,7 +686,7 @@ button:active{transform:scale(.97)}
 <div id="title" class="screen">
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v43</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v44</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -854,6 +854,7 @@ button:active{transform:scale(.97)}
       <button class="btn ghost" id="btnGoCodex">📖 도감</button>
       <button class="btn ghost" id="btnGoAch">🏆 업적</button>
       <button class="btn ghost" id="btnGoCard">📸 빌드 카드</button>
+      <button class="btn ghost" id="btnGoCopy">📋 빌드 복사</button>
       <button class="btn gold" id="btnRetry" style="margin-left:auto">다시 도전</button>
     </div>
   </div>
@@ -2166,6 +2167,7 @@ const UI = {
     $('btnGoTitle').addEventListener('click', () => { this.hide('gameover'); Game.toTitle(); });
     $('btnGoCodex').addEventListener('click', () => { this.hide('gameover'); this.openCodex(); });
     if ($('btnGoCard')) $('btnGoCard').addEventListener('click', () => this.saveBuildCard());
+    if ($('btnGoCopy')) $('btnGoCopy').addEventListener('click', () => this.copyBuildSummary());
     if ($('lvReroll')) $('lvReroll').addEventListener('click', () => this.rerollLevelCards());
     try { G.muted = localStorage.getItem('sf_muted') === '1'; } catch (e) {}
     Snd.muted = G.muted;
@@ -2579,6 +2581,9 @@ const UI = {
       if (G.bloodlustT >= 0.3) chips.push(`<span class="buffchip">🩸 피의 갈증 ${Math.ceil(G.bloodlustT)}s</span>`);
       if (G.slayerBuffT >= 0.3) chips.push(`<span class="buffchip">👑 보스 폭주 ${Math.ceil(G.slayerBuffT)}s</span>`);
       if (G.combo >= 30) chips.push(`<span class="buffchip">🔥 콤보 오라 +35%자석</span>`);
+      const actSyn = this.activeSynergies();
+      if (actSyn.length >= 2) chips.push(`<span class="buffchip haste">✨ 시너지 ${actSyn.length}종 · 공명 +${(actSyn.length - 1) * 6}%</span>`);
+      else if (actSyn.length === 1) chips.push(`<span class="buffchip haste">✨ 시너지 1종</span>`);
       if (G.buff.regen >= 0.5) chips.push(`<span class="buffchip regen">💚 재생 ${Math.ceil(G.buff.regen)}s</span>`);
       const nextHtml = chips.join('');
       if (bb._last !== nextHtml) { bb.innerHTML = nextHtml; bb._last = nextHtml; }
@@ -3468,9 +3473,56 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v43 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v44 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
+  },
+  activeSynergies() {
+    const names = [];
+    for (const s of (G.slots || [])) {
+      if (!s || !s.cores || !s.cores.length) continue;
+      const sk = buildSkill(s);
+      if (sk && sk.synergyName && !names.includes(sk.synergyName)) names.push(sk.synergyName);
+    }
+    return names;
+  },
+  async copyBuildSummary() {
+    const syns = this.activeSynergies();
+    const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
+    const lines = [
+      `⚔️ [스펠 포지 v44] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.maxCombo || 0}`,
+      syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
+    ];
+    (G.slots || []).forEach((s, i) => {
+      if (!s || !s.cores || !s.cores.length) return;
+      const sk = buildSkill(s);
+      if (!sk) return;
+      const dmg = Math.round((G.slotDmg && G.slotDmg[i]) || 0);
+      const pct = totalDmg > 0 ? Math.round((dmg / totalDmg) * 100) : 0;
+      lines.push(`- 슬롯${i + 1}: ${sk.name}${sk.synergyName ? ` [${sk.synergyName}]` : ''} (딜 ${pct}%)`);
+    });
+    lines.push('🔗 https://jini5098.github.io/spell-forge/');
+    const text = lines.join('\n');
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        this.toast('📋 빌드 요약을 클립보드에 복사했어요!', 'gold');
+        return;
+      }
+    } catch (e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      this.toast('📋 빌드 요약을 클립보드에 복사했어요!', 'gold');
+    } catch (e) {
+      this.toast('복사에 실패했어요', 'rose');
+    }
   },
   saveBuildCard() {
     try {
@@ -4618,9 +4670,11 @@ const Game = {
   /* ---------- skill firing ---------- */
   dmgMul() {
     const synBonus = (typeof Codex !== 'undefined' && Codex.synergies) ? 1 + Codex.synergies.size * 0.015 : 1;
+    const actCount = (typeof UI !== 'undefined' && UI.activeSynergies) ? UI.activeSynergies().length : 0;
+    const resonanceBonus = actCount >= 2 ? 1 + (actCount - 1) * 0.06 : 1;
     const swBonus = (G.switchBoostT || 0) > 0 ? 1.22 : 1;
     const achBonus = (typeof Achievements !== 'undefined' && Achievements.bonusPct) ? 1 + Achievements.bonusPct() / 100 : 1;
-    return (G.buff.power > 0 ? 1.42 : 1) * synBonus * swBonus * achBonus;
+    return (G.buff.power > 0 ? 1.42 : 1) * synBonus * resonanceBonus * swBonus * achBonus;
   },
 
   fireSkill(sk) {
