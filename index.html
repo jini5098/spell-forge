@@ -686,7 +686,7 @@ button:active{transform:scale(.97)}
 <div id="title" class="screen">
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v49</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v50</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -822,6 +822,7 @@ button:active{transform:scale(.97)}
         <button class="btn" id="btnPauseCraft">공격 조합 열기</button>
         <button class="btn" id="btnPauseCodex">조합 도감 보기</button>
         <button class="btn" id="btnPauseAch">🏆 모험가 업적</button>
+        <button class="btn ghost" id="btnPauseRetry">🔄 바로 다시 도전</button>
         <button class="btn ghost" id="btnQuit">포기하고 처음으로</button>
         <div class="pause-note" id="pausestats"></div>
         <div class="pause-slots" id="pauseslots"></div>
@@ -2166,6 +2167,7 @@ const UI = {
     $('craftRecommend').addEventListener('click', () => this.recommend());
     $('btnResume').addEventListener('click', () => this.resume());
     $('btnPauseCraft').addEventListener('click', () => { this.hide('pause'); this.openCraft(); });
+    if ($('btnPauseRetry')) $('btnPauseRetry').addEventListener('click', () => { this.hide('pause'); Game.start(); });
     $('btnQuit').addEventListener('click', () => { this.hide('pause'); Game.toTitle(); });
     $('btnRetry').addEventListener('click', () => { this.hide('gameover'); Game.start(); });
     $('btnGoTitle').addEventListener('click', () => { this.hide('gameover'); Game.toTitle(); });
@@ -2181,6 +2183,7 @@ const UI = {
     try { G.best = parseFloat(localStorage.getItem('sf_best') || '0') || 0; } catch (e) {}
     try { G.bestKills = parseInt(localStorage.getItem('sf_best_kills') || '0', 10) || 0; } catch (e) { G.bestKills = 0; }
     try { G.bestComboAll = parseInt(localStorage.getItem('sf_best_combo') || '0', 10) || 0; } catch (e) { G.bestComboAll = 0; }
+    try { G.bestRank = localStorage.getItem('sf_best_rank') || ''; } catch (e) { G.bestRank = ''; }
     this.renderBest();
     if ((matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window) && $('hints')) {
       $('hints').innerHTML = '<span><b>드래그</b> 이동</span><span><b>대시</b> 완벽 회피</span><span><b>슬롯 탭</b> 무기 전환</span><span><b>별빛 제단</b> 버프</span>';
@@ -2200,7 +2203,8 @@ const UI = {
   renderBest() {
     const bk = G.bestKills || 0;
     const bc = G.bestComboAll || 0;
-    $('bestbadge').innerHTML = '최고 기록 <b>' + fmtTime(G.best) + '</b> · 최다 처치 <b>' + bk + '</b> · 최고 콤보 <b>×' + bc + '</b>';
+    const br = G.bestRank ? ' · 최고 랭크 <b>' + G.bestRank + '</b>' : '';
+    $('bestbadge').innerHTML = '최고 기록 <b>' + fmtTime(G.best) + '</b> · 최다 처치 <b>' + bk + '</b> · 최고 콤보 <b>×' + bc + '</b>' + br;
   },
   show(id) { $(id).classList.remove('hidden'); },
   hide(id) { $(id).classList.add('hidden'); },
@@ -3316,6 +3320,13 @@ const UI = {
       G.bestComboAll = curCombo;
       try { localStorage.setItem('sf_best_combo', String(G.bestComboAll)); } catch (e) {}
     }
+    const rankOrder = { C: 1, B: 2, A: 3, S: 4 };
+    G.lastRank = rankGrade;
+    const newRank = (rankOrder[rankGrade] || 0) > (rankOrder[G.bestRank] || 0);
+    if (newRank) {
+      G.bestRank = rankGrade;
+      try { localStorage.setItem('sf_best_rank', G.bestRank); } catch (e) {}
+    }
     const best = G.time > G.best;
     const nb = $('go-newbest');
     if (nb) {
@@ -3323,6 +3334,7 @@ const UI = {
       if (best) recTags.push('최고 생존');
       if (newKills) recTags.push('최다 처치');
       if (newCombo) recTags.push('최고 콤보');
+      if (newRank) recTags.push('최고 랭크 ' + rankGrade);
       if (recTags.length) {
         nb.textContent = '🏆 ' + recTags.join(' & ') + ' 갱신!';
         nb.classList.remove('hidden');
@@ -3535,7 +3547,7 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v49 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v50 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
@@ -3552,7 +3564,7 @@ const UI = {
     const syns = this.activeSynergies();
     const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
     const lines = [
-      `⚔️ [스펠 포지 v49] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
+      `⚔️ [스펠 포지 v50 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
       syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
     ];
     (G.slots || []).forEach((s, i) => {
