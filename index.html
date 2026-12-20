@@ -198,6 +198,8 @@ button:active{transform:scale(.97)}
   box-shadow:0 0 12px rgba(255,84,112,.8);border:1px solid rgba(255,255,255,.4)}
 #btnCraft .dot.hide{display:none}
 #btnCraft.hasnew{border-color:rgba(255,120,150,.75);box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 22px rgba(255,84,112,.45),inset 0 1px 0 rgba(255,255,255,.2)}
+#btnCraft.ready-syn{border-color:rgba(253,224,71,.92);box-shadow:0 8px 22px rgba(0,0,0,.55),0 0 24px rgba(250,204,21,.55),inset 0 1px 0 rgba(255,255,255,.32)}
+#btnCraft.ready-syn b{color:#fde047;filter:drop-shadow(0 0 10px rgba(250,204,21,.95))}
 #btnCraft.alert{animation:craftAlert .55s ease-out 3}
 @keyframes craftAlert{0%{transform:scale(1)}35%{transform:scale(1.14)}100%{transform:scale(1)}}
 
@@ -686,7 +688,7 @@ button:active{transform:scale(.97)}
 <div id="title" class="screen">
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v54</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v55</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -2289,7 +2291,16 @@ const UI = {
     const _act = G.equipped.find((sk) => sk.idx === G.activeSlot) || G.equipped[0];
     const _syn = Object.keys((Codex && Codex.data && Codex.data.recipes) || {}).length;
     const _achPct = Achievements.bonusPct();
-    $('pausestats').innerHTML = '처치 <b>' + G.kills + '</b> · 레벨 <b>' + G.level + '</b> · DPS <b>' + Math.round(teamDps()) + '</b><br><span style="color:#a5b4fc">활성: ' + (_act ? _act.name : '없음') + '</span> · 시너지 <b>' + _syn + '/25</b> · 업적 공<b>+' + _achPct + '%</b>';
+    const _readySyn = this.findReadyRecipes(9).length;
+    const _rerollTxt = (G.rerolls || 0) > 0 ? ' · 리롤 <b>' + G.rerolls + '회</b>' : '';
+    const _readyTxt = _readySyn > 0 ? ' · <span style="color:#fde047">✦조합가능 <b>' + _readySyn + '</b></span>' : '';
+    $('pausestats').innerHTML = '처치 <b>' + G.kills + '</b> · 레벨 <b>' + G.level + '</b> · DPS <b>' + Math.round(teamDps()) + '</b>' + _rerollTxt + '<br><span style="color:#a5b4fc">활성: ' + (_act ? _act.name : '없음') + '</span> · 시너지 <b>' + _syn + '/25</b>' + _readyTxt + ' · 업적 공<b>+' + _achPct + '%</b>';
+    const pc = $('btnPauseCraft');
+    if (pc) {
+      pc.textContent = _readySyn > 0
+        ? `공격 조합 열기 (✨ 새 시너지 ${_readySyn}개 가능)`
+        : `공격 조합 열기 (부품 ${G.parts.length}개)`;
+    }
     const ps = $('pauseslots');
     if (ps) {
       const totSlotDmg = G.slotDmg ? G.slotDmg.reduce((a, b) => a + (b || 0), 0) : 0;
@@ -2660,7 +2671,17 @@ const UI = {
     dot.textContent = pend;
     dot.classList.toggle('hide', pend <= 0);
     const cb = $('btnCraft');
-    if (cb) cb.classList.toggle('hasnew', pend > 0);
+    if (cb) {
+      cb.classList.toggle('hasnew', pend > 0);
+      const rKey = G.parts.length + ':' + Object.keys((Codex && Codex.data && Codex.data.recipes) || {}).length;
+      if (this._readySynCacheKey !== rKey) {
+        this._readySynCacheKey = rKey;
+        this._readySynHas = this.findReadyRecipes(1).length > 0;
+      }
+      cb.classList.toggle('ready-syn', !!this._readySynHas);
+      const em = cb.querySelector('em');
+      if (em) em.textContent = this._readySynHas ? '✦조합' : '조합';
+    }
     $('dashcd').style.setProperty('--p', (clamp(Game.dashCd / Game.DASH_CD, 0, 1) * 100).toFixed(0) + '%');
     $('btnDash').classList.toggle('ready', Game.dashCd <= 0.01);
     /* slot cooldown rings */
@@ -3653,7 +3674,7 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v54 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v55 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
@@ -3670,7 +3691,7 @@ const UI = {
     const syns = this.activeSynergies();
     const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
     const lines = [
-      `⚔️ [스펠 포지 v54 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
+      `⚔️ [스펠 포지 v55 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
       syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
     ];
     (G.slots || []).forEach((s, i) => {
