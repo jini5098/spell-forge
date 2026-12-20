@@ -686,7 +686,7 @@ button:active{transform:scale(.97)}
 <div id="title" class="screen">
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v50</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v51</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -2902,6 +2902,76 @@ const UI = {
       Snd.craft();
     } else Snd.tone(300, .08, 'sine', .04, 180);
   },
+  findReadyRecipes(limit = 2) {
+    const discovered = (Codex && Codex.data && Codex.data.recipes) || {};
+    const ownedCores = Object.keys(PART_SETS.core).filter((k) => ownCount('core', k) > 0);
+    const ownedElems = Object.keys(PART_SETS.elem).filter((k) => ownCount('elem', k) > 0);
+    const ownedRunes = Object.keys(PART_SETS.rune).filter((k) => ownCount('rune', k) > 0);
+    if (!ownedCores.length) return [];
+    const cur = G.slots[this.craftSlot];
+    const curCs = slotCores(cur), curEs = slotElems(cur), curRs = slotRunes(cur);
+    const out = [];
+    for (const r of CODEX_RECIPES) {
+      if (discovered[r.id]) continue;
+      if (curCs.length && recipeMatches(r, curCs, curEs, curRs)) continue;
+      const req = r.req;
+      if (req.cores && !req.cores.every((k) => ownCount('core', k) > 0)) continue;
+      if (req.elems && !req.elems.every((k) => ownCount('elem', k) > 0)) continue;
+      if (req.runes && !req.runes.every((k) => ownCount('rune', k) > 0)) continue;
+      if (req.minCores && ownedCores.length < req.minCores) continue;
+      if (req.minElems && ownedElems.length < req.minElems) continue;
+      if (req.minRunes && ownedRunes.length < req.minRunes) continue;
+      const maxCap = Math.min(MAX_CORES, ownedCores.length) + Math.min(MAX_ELEMS, ownedElems.length) + Math.min(MAX_RUNES, ownedRunes.length);
+      if (req.minParts && Math.min(MAX_PARTS, maxCap) < req.minParts) continue;
+      const needC = req.cores ? req.cores.length : Math.max(1, req.minCores || 0);
+      const needE = req.elems ? req.elems.length : (req.minElems || 0);
+      const needR = req.runes ? req.runes.length : (req.minRunes || 0);
+      if (needC > MAX_CORES || needE > MAX_ELEMS || needR > MAX_RUNES || needC + needE + needR > MAX_PARTS) continue;
+      out.push(r);
+      if (out.length >= limit) break;
+    }
+    return out;
+  },
+  autoCraftRecipe(recId) {
+    const i = this.craftSlot;
+    if (i >= G.slotCount) { this.toast('먼저 슬롯을 해금하세요', 'cyan'); return; }
+    const rec = CODEX_RECIPES.find((r) => r.id === recId);
+    if (!rec) return;
+    const ownedCores = Object.keys(PART_SETS.core).filter((k) => ownCount('core', k) > 0);
+    const ownedElems = Object.keys(PART_SETS.elem).filter((k) => ownCount('elem', k) > 0);
+    const ownedRunes = Object.keys(PART_SETS.rune).filter((k) => ownCount('rune', k) > 0);
+    if (!ownedCores.length) return;
+    const req = rec.req;
+    const curCs = slotCores(G.slots[i]);
+    const cores = req.cores ? req.cores.slice() : (curCs.length ? curCs.slice(0, MAX_CORES) : [ownedCores[0]]);
+    const elems = req.elems ? req.elems.slice() : [];
+    const runes = req.runes ? req.runes.slice() : [];
+    const fill = (arr, pool, target, lim) => {
+      for (const k of pool) {
+        if (arr.length >= target || arr.length >= lim) break;
+        if (cores.length + elems.length + runes.length >= MAX_PARTS) break;
+        if (!arr.includes(k)) arr.push(k);
+      }
+    };
+    if (req.minCores) fill(cores, ownedCores, req.minCores, MAX_CORES);
+    if (req.minElems) fill(elems, ownedElems, req.minElems, MAX_ELEMS);
+    if (req.minRunes) fill(runes, ownedRunes, req.minRunes, MAX_RUNES);
+    if (req.minParts) {
+      while (cores.length + elems.length + runes.length < Math.min(MAX_PARTS, req.minParts)) {
+        const before = cores.length + elems.length + runes.length;
+        fill(elems, ownedElems, elems.length + 1, MAX_ELEMS);
+        if (cores.length + elems.length + runes.length < Math.min(MAX_PARTS, req.minParts)) fill(runes, ownedRunes, runes.length + 1, MAX_RUNES);
+        if (cores.length + elems.length + runes.length < Math.min(MAX_PARTS, req.minParts)) fill(cores, ownedCores, cores.length + 1, MAX_CORES);
+        if (cores.length + elems.length + runes.length === before) break;
+      }
+    }
+    G.slots[i] = { cores, elems, runes };
+    Game.purgeSlot(i);
+    rebuildSkills();
+    this.renderCraft();
+    this.toast('⚡ ' + rec.name + ' 시너지 자동 완성!', 'gold');
+    Snd.tone(740, .09, 'triangle', .055, 1120);
+  },
 
   /* phone layout: slot tabs + result + three horizontal lanes, no vertical scroll */
   renderCraftMobile() {
@@ -2949,12 +3019,19 @@ const UI = {
       tags += `<span class="cm-tag" style="color:${r.color};border-color:${hexA(r.color, .45)};background:${hexA(r.color, .1)}">${r.name}</span>`;
     });
     const share = dps > 0 ? Math.round(slotDps(slot) / Math.max(1, teamDps()) * 100) : 0;
+    const readyRecsM = this.findReadyRecipes(1);
+    const autoBtnM = readyRecsM.length
+      ? `<button type="button" class="cm-syn cm-autorec" data-autorec="${readyRecsM[0].id}" style="cursor:pointer;font-family:inherit;border-color:${hexA(readyRecsM[0].color, .65)};background:${hexA(readyRecsM[0].color, .16)};color:${readyRecsM[0].color}">⚡ ${readyRecsM[0].name} 자동 완성</button>`
+      : '';
     $('cmPreview').innerHTML = `<div class="cm-pvhead">
         <span class="cm-pvname" style="${cs.length ? 'color:' + skillColor(slot) : 'color:#8f86ab'}">${cs.length ? skillName(slot) : '빈 슬롯'}</span>
         <span class="cm-pvdps">${dps || '—'}<small>DPS</small></span>
       </div>
       <div class="cm-meta">${cs.length ? '부품 <b>' + total + '/' + MAX_PARTS + '</b> · 코어 ' + cs.length + ' · 속성 ' + es.length + ' · 룬 ' + rs.length + ' · 팀 지분 ' + share + '%' : '코어 → 속성 → 룬 순서로 고르면 위에서 결과가 바로 바뀝니다'}</div>
-      <div class="cm-tags">${tags || '<span class="cm-meta">속성·룬을 고르면 효과가 여기에 표시됩니다</span>'}</div>`;
+      <div class="cm-tags">${autoBtnM}${tags || (!autoBtnM ? '<span class="cm-meta">속성·룬을 고르면 효과가 여기에 표시됩니다</span>' : '')}</div>`;
+    $('cmPreview').querySelectorAll('.cm-autorec').forEach((btn) => {
+      btn.addEventListener('click', () => this.autoCraftRecipe(btn.dataset.autorec));
+    });
     const groups = [
       ['core', '코어', '형태', (k) => CORES[k], cs, MAX_CORES],
       ['elem', '속성', '효과', (k) => ELEMENTS[k], es, MAX_ELEMS],
@@ -3224,10 +3301,19 @@ const UI = {
           `</div>`;
       }
     }
+    const readyAuto = this.findReadyRecipes(2);
+    if (readyAuto.length) {
+      sy = `<div style="margin-bottom:5px"><b>⚡ 보유 부품 원탭 자동 완성</b> — ` +
+        readyAuto.map((r) => `<button type="button" class="tag2 auto-rec-btn" data-autorec="${r.id}" style="cursor:pointer;font-family:inherit;color:${r.color};border-color:${hexA(r.color, .6)};background:${hexA(r.color, .15)}">⚡ ${r.name}</button>`).join(' ') +
+        `</div>` + sy;
+    }
     if (!sy) sy = '<b>팁</b> — 코어·속성·룬을 섞어 넣으면 이름·판정·이펙트가 모두 융합됩니다.';
     $('synergy').innerHTML = sy;
     $('synergy').querySelectorAll('.hint-btn').forEach((btn) => {
       btn.addEventListener('click', () => this.togglePart(btn.dataset.type, btn.dataset.key));
+    });
+    $('synergy').querySelectorAll('.auto-rec-btn').forEach((btn) => {
+      btn.addEventListener('click', () => this.autoCraftRecipe(btn.dataset.autorec));
     });
     this.renderCraftMobile();
   },
@@ -3547,7 +3633,7 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v50 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v51 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
@@ -3564,7 +3650,7 @@ const UI = {
     const syns = this.activeSynergies();
     const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
     const lines = [
-      `⚔️ [스펠 포지 v50 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
+      `⚔️ [스펠 포지 v51 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
       syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
     ];
     (G.slots || []).forEach((s, i) => {
