@@ -695,7 +695,7 @@ button:active{transform:scale(.97)}
 <div id="title" class="screen">
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v58</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v59</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -2472,18 +2472,22 @@ const UI = {
   renderCodex() {
     const body = $('cdxbody');
     const found = Codex.foundCount(), total = Codex.total();
-    const flt = this.codexFilter || 'all';
+    const readyIds = G.started ? new Set(CODEX_RECIPES.filter((r) => UI.canEquipRecipe(r)).map((r) => r.id)) : new Set();
+    let flt = this.codexFilter || 'all';
+    if (flt === 'ready' && !G.started) flt = 'all';
     $('cdxprog').textContent = '레시피 ' + found + '/' + total;
     $('cdxfill').style.width = (total ? found / total * 100 : 0).toFixed(1) + '%';
     $('cdxparts').textContent = '부품 ' + Codex.partCount() + '/' + Codex.partTotal();
     $('cdxsub').textContent = found === total ? '도감 완성 — 모든 조합을 벼려냈습니다' : '발동한 레시피가 자동으로 등재됩니다';
     const tabsEl = $('cdxtabs');
     if (tabsEl) {
-      tabsEl.innerHTML = [
+      const tabs = [
         ['all', `전체 (${total})`],
         ['found', `발견 (${found})`],
         ['unfound', `미발견 (${total - found})`]
-      ].map(([id, lb]) => `<button class="cdxtab${flt === id ? ' on' : ''}" data-flt="${id}">${lb}</button>`).join('');
+      ];
+      if (G.started) tabs.push(['ready', `✨ 조합 가능 (${readyIds.size})`]);
+      tabsEl.innerHTML = tabs.map(([id, lb]) => `<button class="cdxtab${flt === id ? ' on' : ''}" data-flt="${id}">${lb}</button>`).join('');
       tabsEl.querySelectorAll('.cdxtab').forEach((b) => {
         b.addEventListener('click', () => { this.codexFilter = b.dataset.flt; this.renderCodex(); });
       });
@@ -2493,7 +2497,7 @@ const UI = {
     for (const [tier, label, sub] of CODEX_TIERS) {
       const allTier = CODEX_RECIPES.filter((r) => r.tier === tier);
       const got = allTier.filter((r) => Codex.data.recipes[r.id]).length;
-      const list = allTier.filter((r) => flt === 'all' ? true : flt === 'found' ? !!Codex.data.recipes[r.id] : !Codex.data.recipes[r.id]);
+      const list = allTier.filter((r) => flt === 'all' ? true : flt === 'found' ? !!Codex.data.recipes[r.id] : flt === 'ready' ? readyIds.has(r.id) : !Codex.data.recipes[r.id]);
       if (!list.length) continue;
       shownAny = true;
       html += `<div class="cdxsec">${label}<span>${got}/${allTier.length} · ${sub}</span></div><div class="cdxgrid">`;
@@ -2516,7 +2520,12 @@ const UI = {
       html += '</div>';
     }
     if (!shownAny) {
-      html += `<div style="text-align:center;padding:24px 12px;color:#b9b0d8;font-size:12.5px">${flt === 'found' ? '아직 발견한 시너지가 없습니다. 조합으로 첫 시너지를 만들어 보세요!' : '🎉 모든 시너지 레시피를 발견했습니다!'}</div>`;
+      const emptyMsg = flt === 'found'
+        ? '아직 발견한 시너지가 없습니다. 조합으로 첫 시너지를 만들어 보세요!'
+        : flt === 'ready'
+          ? '현재 보유한 부품으로 바로 조합할 수 있는 레시피가 없습니다. 레벨업으로 부품을 더 모아 보세요!'
+          : '🎉 모든 시너지 레시피를 발견했습니다!';
+      html += `<div style="text-align:center;padding:24px 12px;color:#b9b0d8;font-size:12.5px">${emptyMsg}</div>`;
     }
         html += '<div class="cdxsec">부품<span>보유한 부품은 자동 등재</span></div><div class="cdxparts">';
     for (const [type, label] of [['core', '코어'], ['elem', '속성'], ['rune', '룬']]) {
@@ -3051,6 +3060,7 @@ const UI = {
 
   /* phone layout: slot tabs + result + three horizontal lanes, no vertical scroll */
   renderCraftMobile() {
+    if ($('craftsub')) $('craftsub').innerHTML = '총 DPS <b style="color:#fde047">' + Math.round(teamDps()) + '</b> · 부품 ' + G.parts.length + '개';
     const slotsEl = $('cmSlots');
     if (!slotsEl) return;
     const keep = {};
@@ -3190,6 +3200,7 @@ const UI = {
     Snd.craft();
   },
   renderCraft() {
+    if ($('craftsub')) $('craftsub').innerHTML = '총 DPS <b style="color:#fde047">' + Math.round(teamDps()) + '</b> · 부품 ' + G.parts.length + '개';
     /* --- slots --- */
     const slotsEl = $('slots');
     let html = '';
@@ -3718,7 +3729,7 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v58 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v59 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
@@ -3735,7 +3746,7 @@ const UI = {
     const syns = this.activeSynergies();
     const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
     const lines = [
-      `⚔️ [스펠 포지 v58 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
+      `⚔️ [스펠 포지 v59 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
       syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
     ];
     (G.slots || []).forEach((s, i) => {
