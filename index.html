@@ -686,7 +686,7 @@ button:active{transform:scale(.97)}
 <div id="title" class="screen">
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v44</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v45</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -3178,20 +3178,23 @@ const UI = {
           (type === 'core' ? cand.cores : type === 'elem' ? cand.elems : cand.runes).push(k);
           const match = CODEX_RECIPES.find((r) => !discovered[r.id] && !activeSynsD.includes(r) && recipeMatches(r, cand.cores, cand.elems, cand.runes));
           if (match && !hints.some((h) => h.id === match.id)) {
-            hints.push({ id: match.id, name: match.name, color: match.color, part: get(k).name });
+            hints.push({ id: match.id, name: match.name, color: match.color, part: get(k).name, type, key: k });
             if (hints.length >= 2) break;
           }
         }
         if (hints.length >= 2) break;
       }
       if (hints.length) {
-        sy += `<div style="margin-top:5px"><b>✨ 미발견 시너지 힌트</b> — ` +
-          hints.map((h) => `<span class="tag2" style="color:${h.color};border-color:${hexA(h.color, .45)};background:${hexA(h.color, .1)}">+${h.part} → ${h.name}</span>`).join(' ') +
+        sy += `<div style="margin-top:5px"><b>✨ 미발견 시너지 힌트 (탭 장착)</b> — ` +
+          hints.map((h) => `<button type="button" class="tag2 hint-btn" data-type="${h.type}" data-key="${h.key}" style="cursor:pointer;font-family:inherit;color:${h.color};border-color:${hexA(h.color, .55)};background:${hexA(h.color, .13)}">+${h.part} → ${h.name}</button>`).join(' ') +
           `</div>`;
       }
     }
     if (!sy) sy = '<b>팁</b> — 코어·속성·룬을 섞어 넣으면 이름·판정·이펙트가 모두 융합됩니다.';
     $('synergy').innerHTML = sy;
+    $('synergy').querySelectorAll('.hint-btn').forEach((btn) => {
+      btn.addEventListener('click', () => this.togglePart(btn.dataset.type, btn.dataset.key));
+    });
     this.renderCraftMobile();
   },
 
@@ -3473,7 +3476,7 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v44 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v45 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
@@ -3490,7 +3493,7 @@ const UI = {
     const syns = this.activeSynergies();
     const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
     const lines = [
-      `⚔️ [스펠 포지 v44] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.maxCombo || 0}`,
+      `⚔️ [스펠 포지 v45] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.maxCombo || 0}`,
       syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
     ];
     (G.slots || []).forEach((s, i) => {
@@ -7862,11 +7865,11 @@ function drawHurtIndicator() {
 function drawEdgeIndicators() {
   const pts = [];
   for (const e of Game.enemies) {
-    if (e.boss) pts.push({ x: e.x, y: e.y, color: e.color, glyph: '☠', size: 14 });
+    if (e.boss) pts.push({ x: e.x, y: e.y, color: e.color, glyph: '☠', size: 14, pulse: true });
     else if (e.golden) pts.push({ x: e.x, y: e.y, color: '#facc15', glyph: '◆', size: 12 });
     else if (e.elite) pts.push({ x: e.x, y: e.y, color: '#ffd479', glyph: '✦', size: 10 });
   }
-  if (Game.altars) for (const al of Game.altars) if (Math.hypot(al.x - Game.px, al.y - Game.py) > 220) pts.push({ x: al.x, y: al.y, color: '#ffd479', glyph: '★', size: 11 });
+  if (Game.altars) for (const al of Game.altars) if (Math.hypot(al.x - Game.px, al.y - Game.py) > 220) pts.push({ x: al.x, y: al.y, color: '#ffd479', glyph: '★', size: 11, pulse: true });
   for (const s of World.shrines) if (s.cd <= 0 && Math.hypot(s.x - Game.px, s.y - Game.py) > 280) pts.push({ x: s.x, y: s.y, color: '#86f5a8', glyph: '✚', size: 10 });
   if (Game.drops) for (const d of Game.drops) if (d.type === 'chest') pts.push({ x: d.x, y: d.y, color: '#fbbf24', glyph: '🎁', size: 11 });
   for (const p of pts) {
@@ -7878,10 +7881,18 @@ function drawEdgeIndicators() {
     const rx = (W / 2 - pad), ry = (H / 2 - pad - 24);
     const k = Math.min(Math.abs(rx / Math.cos(a)), Math.abs(ry / Math.sin(a)));
     const ix = W / 2 + Math.cos(a) * k, iy = H / 2 + Math.sin(a) * k;
+    const distM = Math.max(1, Math.round(Math.hypot(p.x - Game.px, p.y - Game.py) / 28));
     ctx.save();
     ctx.translate(ix, iy);
-    ctx.globalAlpha = .85;
-    ctx.fillStyle = 'rgba(8,6,16,.72)';
+    if (p.pulse) {
+      const pr = p.size + 6 + (Math.sin(T * 5.2) * 0.5 + 0.5) * 5;
+      ctx.globalAlpha = 0.35 + (Math.sin(T * 5.2) * 0.5 + 0.5) * 0.35;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(0, 0, pr, 0, TAU); ctx.stroke();
+    }
+    ctx.globalAlpha = .88;
+    ctx.fillStyle = 'rgba(8,6,16,.76)';
     ctx.beginPath(); ctx.arc(0, 0, p.size + 4, 0, TAU); ctx.fill();
     ctx.strokeStyle = p.color; ctx.lineWidth = 1.3;
     ctx.beginPath(); ctx.arc(0, 0, p.size + 4, 0, TAU); ctx.stroke();
@@ -7889,6 +7900,9 @@ function drawEdgeIndicators() {
     ctx.font = 'bold ' + p.size + 'px ' + FONT;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(p.glyph, 0, 1);
+    ctx.font = '700 9px ' + FONT;
+    ctx.fillStyle = '#e5e7eb';
+    ctx.fillText(distM + 'm', 0, p.size + 11);
     ctx.globalAlpha = 1;
     ctx.restore();
   }
