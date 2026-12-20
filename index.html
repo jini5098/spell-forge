@@ -686,7 +686,7 @@ button:active{transform:scale(.97)}
 <div id="title" class="screen">
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v51</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v52</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -1100,7 +1100,7 @@ const Input = {
       if (k === 'Enter' && G.state === 'title') Game.start();
       if (k.toLowerCase() === 'r') {
         if (G.state === 'levelup') { UI.rerollLevelCards(); return; }
-        if (G.state === 'gameover' && $('achModal').classList.contains('hidden') && $('codex').classList.contains('hidden')) {
+        if (G.state === 'over' && $('achModal').classList.contains('hidden') && $('codex').classList.contains('hidden')) {
           UI.hide('gameover');
           Game.start();
         }
@@ -2455,8 +2455,10 @@ const UI = {
       for (const rec of list) {
         const seen = !!Codex.data.recipes[rec.id];
         if (!seen) {
-          html += `<div class="cdx locked"><span class="cn">??? · 미발견</span>
-            <span class="cd" style="color:#a99fc8">힌트 · ${recipeHint(rec)}</span></div>`;
+          const canEq = G.started && UI.canEquipRecipe(rec);
+          const eqBtn = canEq ? `<button class="cdx-eq" data-eq="${rec.id}">⚡ 지금 조합하기</button>` : '';
+          html += `<div class="cdx locked"${canEq ? ' style="border-color:rgba(250,204,21,.55);background:rgba(250,204,21,.07)"' : ''}><span class="cn">${canEq ? '✨ 조합 가능 · 미발견' : '??? · 미발견'}</span>
+            <span class="cd" style="color:#a99fc8">힌트 · ${recipeHint(rec)}</span>${eqBtn}</div>`;
         } else {
           const canEq = G.started && UI.canEquipRecipe(rec);
           const eqBtn = G.started ? `<button class="cdx-eq" data-eq="${rec.id}"${canEq ? '' : ' disabled'}>${canEq ? '⚡ 바로 장착' : '재료 미보유'}</button>` : '';
@@ -3633,7 +3635,7 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v51 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v52 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
@@ -3650,7 +3652,7 @@ const UI = {
     const syns = this.activeSynergies();
     const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
     const lines = [
-      `⚔️ [스펠 포지 v51 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
+      `⚔️ [스펠 포지 v52 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
       syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
     ];
     (G.slots || []).forEach((s, i) => {
