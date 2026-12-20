@@ -686,7 +686,7 @@ button:active{transform:scale(.97)}
 <div id="title" class="screen">
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v47</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v48</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -848,6 +848,7 @@ button:active{transform:scale(.97)}
       <div class="go-badges" id="go-badges"></div>
       <canvas id="gochart" width="760" height="128"></canvas>
       <div class="bestline" id="go-best"></div>
+      <div class="bestline" id="go-achtip" style="margin-top:4px;color:#fde047;opacity:.92"></div>
     </div>
     <div class="panel-foot">
       <button class="btn ghost" id="btnGoTitle">처음으로</button>
@@ -3163,9 +3164,21 @@ const UI = {
         <div class="pvstats"><div class="pvstat" style="grid-column:1/-1"><span>시작하기</span><b style="font-size:11px;color:#a99fc8">코어를 탭하세요 · 코어 3 + 속성 3 + 룬 3</b></div></div>`;
     }
     const resKeys = Object.keys(G.resonance);
-    $('craftsub').textContent = resKeys.length
+    let readyNew = 0;
+    if (typeof CODEX_RECIPES !== 'undefined' && typeof Codex !== 'undefined') {
+      for (const rec of CODEX_RECIPES) {
+        if (Codex.data && Codex.data.recipes && Codex.data.recipes[rec.id]) continue;
+        const need = rec.req || {};
+        const okC = (need.core || []).every((k) => G.parts.core[k]);
+        const okE = (need.elem || []).every((k) => G.parts.elem[k]);
+        const okR = (need.rune || []).every((k) => G.parts.rune[k]);
+        if (okC && okE && okR) readyNew++;
+      }
+    }
+    const craftBase = resKeys.length
       ? resKeys.map((k) => ELEMENTS[k].name + ' 공명 ×' + G.resonance[k]).join(' · ')
       : '부품 최대 6칸 · 코어 3 + 속성 3 + 룬 3까지 자유 조합';
+    $('craftsub').textContent = craftBase + (readyNew > 0 ? ` · ✨ 새 레시피 ${readyNew}개 조합 가능` : '');
     let sy = '';
     if (cs.length > 1) sy += `<b>코어 융합</b> — ${cs.map((k) => CORES[k].name).join(' + ')} = ${skillName(slot)}<br>`;
     if (es.length > 1) sy += `<b>속성 중첩</b> — ${es.map((k) => ELEMENTS[k].name).join(' + ')} 효과가 동시에 적용됩니다<br>`;
@@ -3323,6 +3336,25 @@ const UI = {
     }
     else $('go-best').textContent = '최고 기록 ' + fmtTime(G.best);
     this.renderBest();
+    const tipEl = $('go-achtip');
+    if (tipEl) {
+      const achList = Achievements.evaluate(true);
+      const nextAch = achList.find((a) => !a.done);
+      if (!nextAch) {
+        tipEl.textContent = `👑 모험가 업적 ${achList.length}/${achList.length} 올클리어! (영구 공격력 +${Achievements.bonusPct()}%)`;
+      } else {
+        const synCnt = Object.keys((typeof Codex !== 'undefined' && Codex.data && Codex.data.recipes) || {}).length;
+        const tipMap = {
+          first_forge: '슬롯에 부품 조합 장착하기 (0/1)',
+          codex_3: `도감 시너지 3종 발견하기 (${Math.min(3, synCnt)}/3)`,
+          awakened: `공격 슬롯 각성 달성하기 (${Math.min(1, G.awakenedCount || 0)}/1)`,
+          combo_30: `30콤보 달성하기 (최고 ${Math.min(30, G.bestCombo || 0)}/30)`,
+          boss_slayer: `보스 처치 또는 50킬 (${Math.min(50, G.kills || 0)}/50)`,
+          card_keeper: '아래 📸 빌드 카드 버튼 누르기 (0/1)',
+        };
+        tipEl.textContent = `🎯 다음 업적 · ${tipMap[nextAch.id] || nextAch.name} (+3% 공)`;
+      }
+    }
     $('gosub').textContent = G.kills >= 250 ? '수백의 무리를 벼려냈습니다' : G.kills >= 90 ? '심연이 당신을 기억할 것입니다' : '심연의 무리가 당신을 삼켰습니다';
     this.show('gameover');
     this.bossBar(false);
@@ -3502,7 +3534,7 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v47 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v48 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
@@ -3519,7 +3551,7 @@ const UI = {
     const syns = this.activeSynergies();
     const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
     const lines = [
-      `⚔️ [스펠 포지 v47] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
+      `⚔️ [스펠 포지 v48] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
       syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
     ];
     (G.slots || []).forEach((s, i) => {
