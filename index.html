@@ -627,6 +627,15 @@ button:active{transform:scale(.97)}
 .go-b{flex:1 1 30%;min-width:92px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);text-align:center;font-size:11px;color:#cbd5e1}
 .go-b b{display:block;font-size:14px;color:#ffd479;font-weight:800;margin-top:1px}
 .bestline{text-align:center;font-size:10.5px;color:var(--gold);letter-spacing:.05em;margin-bottom:2px}
+.title-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:100%}
+.ach-list{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.ach-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:11px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);opacity:.55}
+.ach-item.done{opacity:1;border-color:rgba(255,212,121,.45);background:rgba(255,212,121,.08)}
+.ach-ic{font-size:20px;line-height:1;flex-shrink:0}
+.ach-meta{min-width:0;text-align:left}
+.ach-nm{font-size:13px;font-weight:800;color:#f8fafc}
+.ach-ds{font-size:11px;color:#94a3b8;margin-top:2px;line-height:1.3}
+@media (max-width:480px){.ach-list{grid-template-columns:1fr}}
 @media (max-width:380px){.stats-grid{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
@@ -685,7 +694,10 @@ button:active{transform:scale(.97)}
       <span>=</span><span class="rs">빙결 분열 검기·낙뢰</span>
     </div>
     <button class="start" id="btnStart">모험 시작<small>TAP TO FORGE</small></button>
-    <button class="cdx-open" id="btnCodex">▤ 조합 도감 <em id="codexTitleProg">0/0</em></button>
+    <div class="title-btns">
+      <button class="cdx-open" id="btnCodex">▤ 조합 도감 <em id="codexTitleProg">0/0</em></button>
+      <button class="cdx-open" id="btnTitleAch">🏆 모험가 업적 <em id="achTitleProg">0/6</em></button>
+    </div>
     <div class="t-feats">
       <span class="t-feat"><i>◈</i>코어 10 · 속성 8 · 룬 12</span>
       <span class="t-feat"><i>◈</i>한 슬롯에 부품 6칸 융합</span>
@@ -749,6 +761,22 @@ button:active{transform:scale(.97)}
 </div>
 
 <!-- ============ CODEX ============ -->
+<!-- ============ ACHIEVEMENTS MODAL ============ -->
+<div id="achModal" class="screen modal hidden">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>🏆 모험가 업적</h2><span class="sub">전투 기록과 도감으로 해금되는 6가지 도전</span>
+      <button class="x" id="achClose" aria-label="닫기">✕</button>
+    </div>
+    <div class="panel-body">
+      <div class="ach-list" id="achList"></div>
+    </div>
+    <div class="panel-foot">
+      <button class="btn gold" id="achDone">닫기</button>
+    </div>
+  </div>
+</div>
+
 <div id="codex" class="screen modal hidden">
   <div class="panel" style="width:min(580px,100%)">
     <div class="panel-head">
@@ -1810,7 +1838,7 @@ const G = {
   hurtDir: null,
   endless: 0, perfect: 0,
   fever: 0, feverT: 0, feverCount: 0,
-  chestCount: 0, magnetPullT: 0, rerolls: 2, rerollUsed: 0, awakened: [false, false, false, false], slotDmg: [0, 0, 0, 0], awakenedCount: 0, aegisReady: true, aegisCd: 0, aegisBlocks: 0, starfallT: 14, starfallCount: 0, bloodlustT: 0, bloodlustCd: 0, bloodlustCount: 0, eliteMagnetCount: 0,
+  chestCount: 0, magnetPullT: 0, rerolls: 2, rerollUsed: 0, awakened: [false, false, false, false], slotDmg: [0, 0, 0, 0], awakenedCount: 0, aegisReady: true, aegisCd: 0, aegisBlocks: 0, starfallT: 14, starfallCount: 0, bloodlustT: 0, bloodlustCd: 0, bloodlustCount: 0, eliteMagnetCount: 0, slayerBuffT: 0,
   freezeGlobalT: 0, rosaryCount: 0, freezeCount: 0, critHits: 0, swarmCount: 0, rubyCount: 0, milestoneCount: 0, pincerCount: 0, jackpotCount: 0, stampedeCount: 0, counterNovaCount: 0,
   started: false
 };
@@ -1839,7 +1867,7 @@ function resetRun() {
   G.endless = 0; G.perfect = 0;
   G.fever = 0; G.feverT = 0; G.feverCount = 0;
   G.roastCount = 0;
-  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0; G.jackpotCount = 0; G.stampedeCount = 0; G.counterNovaCount = 0; G.overloadCount = 0; G.mergedGemCount = 0; G.bossSurgeCount = 0; G.goldenKills = 0; G.rerolls = 2; G.rerollUsed = 0; G.awakened = [false, false, false, false]; G.slotDmg = [0, 0, 0, 0]; G.awakenedCount = 0; G.switchBoostT = 0; G.switchBoostCd = 0; G.switchResCount = 0; G._bossWarnedWave = -1; G.aegisReady = true; G.aegisCd = 0; G.aegisBlocks = 0; G.starfallT = 14; G.starfallCount = 0; G.bloodlustT = 0; G.bloodlustCd = 0; G.bloodlustCount = 0; G.eliteMagnetCount = 0;
+  G.freezeGlobalT = 0; G.rosaryCount = 0; G.freezeCount = 0; G.critHits = 0; G.swarmCount = 0; G.rubyCount = 0; G.milestoneCount = 0; G.pincerCount = 0; G.jackpotCount = 0; G.stampedeCount = 0; G.counterNovaCount = 0; G.overloadCount = 0; G.mergedGemCount = 0; G.bossSurgeCount = 0; G.goldenKills = 0; G.rerolls = 2; G.rerollUsed = 0; G.awakened = [false, false, false, false]; G.slotDmg = [0, 0, 0, 0]; G.awakenedCount = 0; G.switchBoostT = 0; G.switchBoostCd = 0; G.switchResCount = 0; G._bossWarnedWave = -1; G.aegisReady = true; G.aegisCd = 0; G.aegisBlocks = 0; G.starfallT = 14; G.starfallCount = 0; G.bloodlustT = 0; G.bloodlustCd = 0; G.bloodlustCount = 0; G.eliteMagnetCount = 0; G.slayerBuffT = 0;
   G.started = false;
   if (G.buff) { G.buff.power = 0; G.buff.haste = 0; G.buff.regen = 0; }
   rebuildSkills();
@@ -2096,6 +2124,10 @@ const UI = {
     $('btnDash').addEventListener('pointerdown', (e) => { e.preventDefault(); Input.dashReq = true; Snd.init(); });
     $('btnSound').addEventListener('click', () => this.toggleSound());
     $('btnCodex').addEventListener('click', () => this.openCodex());
+    $('btnTitleAch').addEventListener('click', () => this.openAch());
+    $('achClose').addEventListener('click', () => this.closeAch());
+    $('achDone').addEventListener('click', () => this.closeAch());
+    this.achBadge();
     $('btnCodexHud').addEventListener('click', () => this.openCodex());
     $('btnPauseCodex').addEventListener('click', () => { this.hide('pause'); this.openCodex(); });
     $('codexClose').addEventListener('click', () => this.closeCodex());
@@ -2226,6 +2258,44 @@ const UI = {
     this.show('pause');
   },
   resume() { this.hide('pause'); G.state = 'play'; },
+
+  /* ---- achievements modal ---- */
+  achBadge() {
+    const list = Achievements.evaluate(true);
+    const done = list.filter((a) => a.done).length;
+    const el = $('achTitleProg');
+    if (el) el.textContent = `${done}/${list.length}`;
+  },
+  openAch() {
+    Snd.init();
+    const descMap = {
+      first_forge: '슬롯에 부품 조합 장착하기',
+      codex_3: '조합 도감 시너지 3종 발견하기',
+      awakened: '공격 슬롯 각성 달성하기',
+      combo_30: '30콤보 이상 달성하기',
+      boss_slayer: '보스 처치 또는 50킬 달성하기',
+      card_keeper: '게임오버에서 빌드 카드 저장하기',
+    };
+    const list = Achievements.evaluate(true);
+    const body = $('achList');
+    if (body) {
+      body.innerHTML = list.map((a) => `
+        <div class="ach-item${a.done ? ' done' : ''}">
+          <div class="ach-ic">${a.icon}</div>
+          <div class="ach-meta">
+            <div class="ach-nm">${a.name} ${a.done ? '✓' : ''}</div>
+            <div class="ach-ds">${descMap[a.id] || ''}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+    this.show('achModal');
+    Snd.tone(660, .1, 'sine', .05, 880);
+  },
+  closeAch() {
+    this.hide('achModal');
+    this.achBadge();
+  },
 
   /* ---- codex ---- */
   codexBadge() {
@@ -2471,6 +2541,7 @@ const UI = {
       if (G.switchBoostT >= 0.3) chips.push(`<span class="buffchip haste">🔀 전환 공명 +22% ${Math.ceil(G.switchBoostT)}s</span>`);
       if (G.aegisReady) chips.push(`<span class="buffchip haste">🛡️ 수호 방패</span>`);
       if (G.bloodlustT >= 0.3) chips.push(`<span class="buffchip">🩸 피의 갈증 ${Math.ceil(G.bloodlustT)}s</span>`);
+      if (G.slayerBuffT >= 0.3) chips.push(`<span class="buffchip">👑 보스 폭주 ${Math.ceil(G.slayerBuffT)}s</span>`);
       if (G.buff.regen >= 0.5) chips.push(`<span class="buffchip regen">💚 재생 ${Math.ceil(G.buff.regen)}s</span>`);
       const nextHtml = chips.join('');
       if (bb._last !== nextHtml) { bb.innerHTML = nextHtml; bb._last = nextHtml; }
@@ -3520,6 +3591,7 @@ const Game = {
     UI.hide('hud'); UI.hide('gameover'); UI.hide('pause'); UI.hide('craft'); UI.hide('levelup');
     UI.show('title');
     UI.bossBar(false);
+    UI.achBadge();
     this.reset();
   },
 
@@ -3600,8 +3672,9 @@ const Game = {
 
   /* ---------- player ---------- */
   updatePlayer(dt) {
+    if (G.slayerBuffT > 0) G.slayerBuffT = Math.max(0, G.slayerBuffT - dt);
     const v = Input.vector();
-    let spd = 205 * G.moveMul * (G.feverT > 0 ? 1.15 : 1);
+    let spd = 205 * G.moveMul * (G.feverT > 0 ? 1.15 : 1) * (G.slayerBuffT > 0 ? 1.25 : 1);
     if (this.playerSlow > 0) { this.playerSlow -= dt; spd *= 0.62; }
     if (this.dashT > 0) {
       this.dashT -= dt;
@@ -3669,6 +3742,17 @@ const Game = {
           life: 0.34, max: 0.34, size: rnd(4, 1.5), color: '#c8f7ff', glow: true });
       }
       this.effects.push({ type: 'dash', x: this.px, y: this.py, a: Math.atan2(this.dashY, this.dashX), t: 0, dur: 0.28, color: '#a9e7ff' });
+      /* v39 dash shockwave: damages and slows nearby enemies on dash start */
+      const dwDmg = 14 + G.level * 3;
+      this.effects.push({ type: 'hitring', x: this.px, y: this.py, r: 105, t: 0, dur: 0.32, color: '#38bdf8' });
+      for (const e of this.enemies) {
+        if (e.dead) continue;
+        if (Math.hypot(e.x - this.px, e.y - this.py) < 105 + e.r) {
+          this.damageEnemy(e, dwDmg, { color: '#7dd3fc' });
+          e.slow = Math.max(e.slow || 0, 0.35);
+          e.slowT = Math.max(e.slowT || 0, 0.45);
+        }
+      }
       /* perfect dodge: dashing out of an attack that is about to land refunds the dash */
       let perfect = null;
       for (const h of this.hazards) {
@@ -4327,6 +4411,8 @@ const Game = {
       this.effects.push({ type: 'ring', x: e.x, y: e.y, r: 20, max: 520, t: 0, dur: 1.0, color: '#ffffff', hits: new Set(), noDmg: true });
       UI.toast('보스 처치!', 'gold');
       G.bossKills = (G.bossKills || 0) + 1;
+      G.slayerBuffT = 7.0;
+      UI.toast('👑 보스 슬레이어 폭주! 7초간 공속 +35% · 이속 +25%', 'gold');
       this.popup('BOSS DOWN', e.x, e.y - 60, '#fff', true);
       UI.bossBar(false);
       Snd.craft();
@@ -4580,7 +4666,7 @@ const Game = {
       for (const sub of sk.parts) {
         if (sub.kind !== 'orbit') continue;
       Codex.noteSkill(sub);
-      sub.angle += sub.spd * dt * (G.buff.haste > 0 ? 1.5 : 1) * (G.feverT > 0 ? 1.25 : 1);
+      sub.angle += sub.spd * dt * (G.buff.haste > 0 ? 1.5 : 1) * (G.feverT > 0 ? 1.25 : 1) * (G.slayerBuffT > 0 ? 1.35 : 1);
       const R = sub.radius * 0.5;
       for (let i = 0; i < sub.count; i++) {
         const a = sub.angle + (i / sub.count) * TAU;
@@ -5566,7 +5652,7 @@ const Game = {
         if (sk.idx !== G.activeSlot) continue;
         for (const sub of sk.parts) {
           if (sub.kind === 'orbit') continue;
-          sub.timer -= dt * (G.buff.haste > 0 ? 1.55 : 1) * (G.feverT > 0 ? 1.25 : 1) * (G.switchBoostT > 0 ? 1.2 : 1);
+          sub.timer -= dt * (G.buff.haste > 0 ? 1.55 : 1) * (G.feverT > 0 ? 1.25 : 1) * (G.switchBoostT > 0 ? 1.2 : 1) * (G.slayerBuffT > 0 ? 1.35 : 1);
           if (sub.timer <= 0) { sub.timer += sub.cd; this.fireSkill(sub); }
         }
       }
