@@ -2100,7 +2100,12 @@ const Achievements = {
   },
   evaluate(silent) {
     const synCount = Object.keys((typeof Codex !== 'undefined' && Codex.data && Codex.data.recipes) || {}).length;
-    if (synCount >= 1 || (G.slots || []).some((s) => s && s.cores && s.cores.length > 0)) this.unlock('first_forge', silent);
+    const hasCustomForge = (G.slots || []).some((s, idx) => {
+      if (!s || !s.cores || !s.cores.length) return false;
+      if (idx > 0) return true;
+      return s.cores.length > 1 || s.cores[0] !== 'blade' || (s.elems && s.elems.length > 0) || (s.runes && s.runes.length > 0);
+    });
+    if (synCount >= 1 || hasCustomForge) this.unlock('first_forge', silent);
     if (synCount >= 3) this.unlock('codex_3', silent);
     if ((G.awakenedCount || 0) >= 1) this.unlock('awakened', silent);
     if ((G.bestCombo || 0) >= 30) this.unlock('combo_30', silent);
@@ -2542,6 +2547,7 @@ const UI = {
       if (G.aegisReady) chips.push(`<span class="buffchip haste">🛡️ 수호 방패</span>`);
       if (G.bloodlustT >= 0.3) chips.push(`<span class="buffchip">🩸 피의 갈증 ${Math.ceil(G.bloodlustT)}s</span>`);
       if (G.slayerBuffT >= 0.3) chips.push(`<span class="buffchip">👑 보스 폭주 ${Math.ceil(G.slayerBuffT)}s</span>`);
+      if (G.combo >= 30) chips.push(`<span class="buffchip">🔥 콤보 오라 +35%자석</span>`);
       if (G.buff.regen >= 0.5) chips.push(`<span class="buffchip regen">💚 재생 ${Math.ceil(G.buff.regen)}s</span>`);
       const nextHtml = chips.join('');
       if (bb._last !== nextHtml) { bb.innerHTML = nextHtml; bb._last = nextHtml; }
@@ -5216,7 +5222,7 @@ const Game = {
     if (G.magnetPullT > 0) G.magnetPullT = Math.max(0, G.magnetPullT - dt);
     if (G.freezeGlobalT > 0) G.freezeGlobalT = Math.max(0, G.freezeGlobalT - dt);
     const pullAll = G.magnetPullT > 0;
-    const magR = (96 + G.level * 3.8) * (G.feverT > 0 ? 1.8 : 1);
+    const magR = (96 + G.level * 3.8) * (G.feverT > 0 ? 1.8 : 1) * (G.combo >= 30 ? 1.35 : 1);
     for (let i = this.drops.length - 1; i >= 0; i--) {
       const d0 = this.drops[i];
       if (d0.type !== 'life') continue;
@@ -7003,6 +7009,11 @@ function drawPlayer() {
     const ox = Math.cos(T * 2.6) * 24, oy = -14 + Math.sin(T * 2.6) * 16;
     ctx.fillStyle = '#96f0ff';
     ctx.beginPath(); ctx.arc(ox, oy, 3.8, 0, TAU); ctx.fill();
+  }
+  if (G.combo >= 30) {
+    const pulse = 36 + Math.sin(T * 5) * 2.5;
+    ctx.strokeStyle = 'rgba(253,224,71,.58)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(0, 0, pulse, pulse * 0.35, 0, 0, TAU); ctx.stroke();
   }
   ctx.rotate(T * .7);
   for (let i = 0; i < 3; i++) {
