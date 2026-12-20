@@ -526,6 +526,11 @@ button:active{transform:scale(.97)}
 .gobuild-chip.mvp{border-color:rgba(255,212,121,.75);color:#ffe8a3}
 /* v17 levelup synergy hint */
 .card .lusyn{margin-top:4px;padding:2px 7px;border-radius:999px;font-size:10px;font-weight:800;color:#ffe49e;background:rgba(255,212,121,.13);border:1px solid rgba(255,212,121,.55);display:inline-block}
+.card .lusyn.fresh{color:#1b1206;background:linear-gradient(180deg,#ffe8a3,#f6c24e);border-color:#fff2c6;box-shadow:0 0 12px rgba(255,212,121,.45)}
+.lv-status{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}
+.lv-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:800;color:#cfc6ec;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.11);font-variant-numeric:tabular-nums}
+.lv-chip.low{color:#ffb3c1;background:rgba(226,44,85,.14);border-color:rgba(255,120,145,.55)}
+.lv-chip.syn{color:#ffe8a3;background:rgba(255,212,121,.13);border:1px solid rgba(255,212,121,.52)}
 /* v16 buffbar & gameover build */
 .buffbar{position:fixed;top:calc(env(safe-area-inset-top,0px) + 74px);left:50%;transform:translateX(-50%);display:flex;gap:5px;flex-wrap:wrap;justify-content:center;pointer-events:none;z-index:12;max-width:92vw}
 .buffchip{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:rgba(16,12,28,.82);border:1px solid rgba(255,212,121,.45);color:#ffe49e;box-shadow:0 2px 8px rgba(0,0,0,.35)}
@@ -688,7 +693,7 @@ button:active{transform:scale(.97)}
 <div id="title" class="screen">
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v56</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v57</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -719,7 +724,7 @@ button:active{transform:scale(.97)}
       <h2>레벨 업</h2><span class="sub" id="lvsub">부품을 골라 벼려 넣으세요</span>
       <button class="lv-reroll" id="lvReroll" type="button">🎲 다시 굴리기 (2)</button>
     </div>
-    <div class="panel-body"><div class="lv-cards" id="lvcards"></div></div>
+    <div class="panel-body"><div class="lv-cards" id="lvcards"></div><div class="lv-status" id="lvstatus"></div></div>
   </div>
 </div>
 
@@ -2749,7 +2754,7 @@ const UI = {
         <div class="nm">${d.nm}</div>
         <div class="dc">${d.dc}</div>
         ${d.delta ? `<div class="delta${d.deltaDown ? ' down' : ''}">${d.delta}</div>` : ''}
-        ${d.syn ? `<div class="lusyn">✦ ${d.syn} 가능</div>` : ''}
+        ${d.syn ? `<div class="lusyn${d.synFresh ? ' fresh' : ''}">${d.synFresh ? '✨ 새 시너지: ' + d.syn : '✦ ' + d.syn + ' 가능'}</div>` : ''}
         <span class="key">${i + 1}</span>
       </button>`;
     });
@@ -2766,6 +2771,22 @@ const UI = {
     const synBonus = typeof Codex !== 'undefined' && Codex.synergies ? Math.round(Codex.synergies.size * 1.5) : 0;
     const keyHint = !('ontouchstart' in window || navigator.maxTouchPoints > 0) ? ' · 1~3 선택 / R 리롤' : '';
     $('lvsub').textContent = '부품을 골라 벼려 넣으세요 · LV ' + G.level + (synBonus > 0 ? ' · 도감 축복 +' + synBonus + '%' : '') + keyHint;
+    const lvs = $('lvstatus');
+    if (lvs) {
+      const hp = Math.ceil(G.hp || 0), mhp = Math.ceil(G.maxhp || 100);
+      const lowHp = hp <= mhp * 0.7;
+      const cntOwn = (tp, set) => Object.keys(set).filter((k) => ownCount(tp, k) > 0).length;
+      const cCnt = cntOwn('core', CORES), cTot = Object.keys(CORES).length;
+      const eCnt = cntOwn('elem', ELEMENTS), eTot = Object.keys(ELEMENTS).length;
+      const rCnt = cntOwn('rune', RUNES), rTot = Object.keys(RUNES).length;
+      const readySyn = typeof this.findReadyRecipes === 'function' ? this.findReadyRecipes(9).length : 0;
+      lvs.innerHTML =
+        `<span class="lv-chip${lowHp ? ' low' : ''}">❤️ HP ${hp}/${mhp}</span>` +
+        `<span class="lv-chip">🔮 코어 ${cCnt}/${cTot}</span>` +
+        `<span class="lv-chip">🔥 속성 ${eCnt}/${eTot}</span>` +
+        `<span class="lv-chip">✧ 룬 ${rCnt}/${rTot}</span>` +
+        (readySyn > 0 ? `<span class="lv-chip syn">✨ 새 시너지 ${readySyn}종 조합 가능</span>` : '');
+    }
   },
   showLevelCards() {
     G.state = 'levelup';
@@ -2819,25 +2840,28 @@ const UI = {
       delta = '장착 시 ' + (gainPct > 0 ? '+' : '') + Math.round(gainPct) + '% DPS';
       deltaDown = gainPct < 0;
     } else if (g.gain > 0.5) delta = '장착 시 +' + Math.round(g.gain) + ' DPS';
+    const synRec = (() => {
+      if (typeof CODEX_RECIPES === 'undefined') return null;
+      const field = c.type === 'core' ? 'cores' : c.type === 'elem' ? 'elems' : 'runes';
+      const has = (tp, k) => ownCount(tp, k) > 0 || (c.type === tp && c.key === k);
+      const discovered = (typeof Codex !== 'undefined' && Codex.data && Codex.data.recipes) || {};
+      const match = (r) => {
+        const rq = r.req || {};
+        const usesThis = rq[field] && rq[field].includes(c.key);
+        if (!usesThis) return false;
+        if (rq.cores && !rq.cores.every((k) => has('core', k))) return false;
+        if (rq.elems && !rq.elems.every((k) => has('elem', k))) return false;
+        if (rq.runes && !rq.runes.every((k) => has('rune', k))) return false;
+        return true;
+      };
+      return CODEX_RECIPES.find((r) => !discovered[r.id] && match(r)) || CODEX_RECIPES.find(match) || null;
+    })();
+    const synFresh = !!(synRec && !(typeof Codex !== 'undefined' && Codex.data && Codex.data.recipes && Codex.data.recipes[synRec.id]));
     return {
       kind: PART_TYPE_NAME[c.type] + (d.tag ? ' · ' + d.tag : ''),
       nm: d.name, dc: d.desc, glyph: d.glyph,
       c1: c.type === 'core' ? '#ffd479' : d.color, c2: c.type === 'core' ? '#ff8a3d' : '#6a58ff',
-      isNew: !owned, delta, deltaDown, syn: (() => {
-        if (typeof CODEX_RECIPES === 'undefined') return '';
-        const field = c.type === 'core' ? 'cores' : c.type === 'elem' ? 'elems' : 'runes';
-        const has = (tp, k) => ownCount(tp, k) > 0 || (c.type === tp && c.key === k);
-        const rec = CODEX_RECIPES.find((r) => {
-          const rq = r.req || {};
-          const usesThis = rq[field] && rq[field].includes(c.key);
-          if (!usesThis) return false;
-          if (rq.cores && !rq.cores.every((k) => has('core', k))) return false;
-          if (rq.elems && !rq.elems.every((k) => has('elem', k))) return false;
-          if (rq.runes && !rq.runes.every((k) => has('rune', k))) return false;
-          return true;
-        });
-        return rec ? rec.name : '';
-      })()
+      isNew: !owned, delta, deltaDown, syn: synRec ? synRec.name : '', synFresh
     };
   },
   pickChoice(c) {
@@ -3674,7 +3698,7 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v56 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v57 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
@@ -3691,7 +3715,7 @@ const UI = {
     const syns = this.activeSynergies();
     const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
     const lines = [
-      `⚔️ [스펠 포지 v56 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
+      `⚔️ [스펠 포지 v57 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
       syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
     ];
     (G.slots || []).forEach((s, i) => {
