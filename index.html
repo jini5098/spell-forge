@@ -686,7 +686,7 @@ button:active{transform:scale(.97)}
 <div id="title" class="screen">
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v48</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v49</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -2590,6 +2590,7 @@ const UI = {
     const bb = $('buffbar');
     if (bb) {
       const chips = [];
+      if (G.feverT >= 0.3) chips.push(`<span class="buffchip">🔥 FEVER ${Math.ceil(G.feverT)}s · 공속+25%</span>`);
       if (G.buff.power >= 0.5) chips.push(`<span class="buffchip">🔥 공격 +42% ${Math.ceil(G.buff.power)}s</span>`);
       if (G.buff.haste >= 0.5) chips.push(`<span class="buffchip haste">⚡ 공속 +50% ${Math.ceil(G.buff.haste)}s</span>`);
       if (G.switchBoostT >= 0.3) chips.push(`<span class="buffchip haste">🔀 전환 공명 +22% ${Math.ceil(G.switchBoostT)}s</span>`);
@@ -3534,7 +3535,7 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v48 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v49 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
@@ -3551,7 +3552,7 @@ const UI = {
     const syns = this.activeSynergies();
     const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
     const lines = [
-      `⚔️ [스펠 포지 v48] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
+      `⚔️ [스펠 포지 v49] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
       syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
     ];
     (G.slots || []).forEach((s, i) => {
@@ -7869,6 +7870,15 @@ function drawScreenPost() {
 
   if (!vignette) vignette = makeVignette();
   ctx.drawImage(vignette, 0, 0, W, H);
+
+  if (G.feverT > 0) {
+    const fva = (0.14 + 0.08 * Math.sin(G.time * 10)) * clamp(G.feverT / 1.0, 0, 1);
+    const fvg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .32, W / 2, H / 2, Math.max(W, H) * .76);
+    fvg.addColorStop(0, 'rgba(251,191,36,0)');
+    fvg.addColorStop(1, 'rgba(245,158,11,' + fva.toFixed(3) + ')');
+    ctx.fillStyle = fvg;
+    ctx.fillRect(0, 0, W, H);
+  }
 
   if (G.freezeGlobalT > 0) {
     const fa = clamp(G.freezeGlobalT / 1.2, 0, 1) * 0.34;
