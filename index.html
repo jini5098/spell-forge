@@ -75,6 +75,11 @@ button:active{transform:scale(.97)}
   padding:7px 12px;border:1px solid rgba(242,205,133,.28);border-radius:999px;background:rgba(12,10,22,.72);
   backdrop-filter:blur(8px);letter-spacing:.04em;font-variant-numeric:tabular-nums}
 .best b{font-weight:900;color:#ffe9bd}
+.title-snd{position:absolute;top:calc(12px + var(--safe-t));left:calc(12px + var(--safe-l));min-height:32px;font-size:11px;font-weight:700;color:#dcd2ff;
+  padding:6px 11px;border:1px solid rgba(255,255,255,.18);border-radius:999px;background:rgba(12,10,22,.72);
+  backdrop-filter:blur(8px);letter-spacing:.02em;cursor:pointer;transition:transform .12s,border-color .15s,color .15s}
+.title-snd:active{transform:scale(.94)}
+.title-snd.off{color:#8b82a8;border-color:rgba(255,255,255,.1)}
 /* title mini HUD preview strip */
 .t-feats{display:flex;gap:6px;margin-top:2px;flex-wrap:wrap;justify-content:center}
 .t-feat{display:flex;align-items:center;gap:5px;font-size:10px;color:#bfb6dc;background:rgba(255,255,255,.04);
@@ -172,6 +177,9 @@ button:active{transform:scale(.97)}
 .slotmini .lvup.on{background:#7dffb0;box-shadow:0 0 8px #7dffb0}
 .slotmini.awakened{border-color:#fde047;box-shadow:0 5px 16px rgba(0,0,0,.55),0 0 14px rgba(250,204,21,.45),inset 0 0 10px rgba(250,204,21,.22)}
 .slotmini .awk{position:absolute;bottom:2px;right:3px;font-size:10px;line-height:1;filter:drop-shadow(0 0 6px #fde047)}
+.slotmini .awkprog{position:absolute;left:5px;right:5px;bottom:2px;height:2.5px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;pointer-events:none}
+.slotmini .awkprog i{display:block;height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#f59e0b,#fde047);transition:width .18s}
+.slotmini .awkprog.near i{background:linear-gradient(90deg,#fde047,#fffbeb);box-shadow:0 0 8px #fde047}
 .slotmini .cdring{position:absolute;inset:0;border-radius:15px;pointer-events:none;
   background:conic-gradient(rgba(4,4,10,.72) var(--p,0%),transparent 0)}
 .slotmini .lvl{position:absolute;bottom:2px;right:4px;font-size:7px;font-weight:900;color:#ffe6a8}
@@ -693,9 +701,10 @@ button:active{transform:scale(.97)}
 
 <!-- ============ TITLE ============ -->
 <div id="title" class="screen">
+  <button class="title-snd" id="btnTitleSound" type="button" aria-label="사운드 전환">🔊 ON</button>
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v59</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v60</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -2158,6 +2167,7 @@ const UI = {
     $('btnCraft').addEventListener('click', () => this.openCraft());
     $('btnDash').addEventListener('pointerdown', (e) => { e.preventDefault(); Input.dashReq = true; Snd.init(); });
     $('btnSound').addEventListener('click', () => this.toggleSound());
+    if ($('btnTitleSound')) $('btnTitleSound').addEventListener('click', () => this.toggleSound());
     $('btnCodex').addEventListener('click', () => this.openCodex());
     $('btnTitleAch').addEventListener('click', () => this.openAch());
     $('btnPauseAch').addEventListener('click', () => { this.hide('pause'); this.openAch('pause'); });
@@ -2274,6 +2284,11 @@ const UI = {
     const b = $('btnSound');
     b.textContent = G.muted ? '✕' : '♪';
     b.style.color = G.muted ? '#8b82a8' : '#dcd2ff';
+    const tb = $('btnTitleSound');
+    if (tb) {
+      tb.textContent = G.muted ? '🔇 OFF' : '🔊 ON';
+      tb.classList.toggle('off', !!G.muted);
+    }
     const pb = $('btnPauseSound');
     if (pb) {
       const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
@@ -2604,7 +2619,9 @@ const UI = {
       } else {
         const nm = cs.length ? cs.map((k) => CORES[k].name).join('·') : '비어 있음';
         const act = i === G.activeSlot && cs.length > 0;
+        const complete = !!(s && cs.length > 0 && slotElems(s).length > 0 && slotRunes(s).length > 0);
         const awk = !!(G.awakened && G.awakened[i] && cs.length > 0);
+        const awkPct = complete && !awk ? clamp(((G.slotDmg && G.slotDmg[i]) || 0) / 1200 * 100, 0, 100).toFixed(0) : 0;
         html += `<button class="slotmini${act ? ' active' : ''}${awk ? ' awakened' : ''}" data-slot="${i}" aria-pressed="${act}" style="--sc:${core ? col : 'rgba(255,255,255,.16)'}" aria-label="${s ? skillName(s) : '빈 슬롯'}">
           <span class="sl">${i + 1}</span>
           ${act ? '<span class="actmark">▶</span>' : ''}
@@ -2613,6 +2630,7 @@ const UI = {
           ${awk ? '<span class="awk">⚡</span>' : ''}
           <span class="gl">${core ? core.glyph : '+'}</span>
           <span class="nm">${nm}</span>
+          ${complete && !awk ? `<span class="awkprog${+awkPct >= 80 ? ' near' : ''}"><i style="width:${awkPct}%"></i></span>` : ''}
           <span class="cv"><i class="cdring"></i></span>
         </button>`;
       }
@@ -2733,6 +2751,14 @@ const UI = {
         p = best * 100;
       }
       ring.style.setProperty('--p', p.toFixed(0) + '%');
+      const ap = el.querySelector('.awkprog');
+      if (ap) {
+        const dmg = (G.slotDmg && G.slotDmg[i]) || 0;
+        const pct = clamp(dmg / 1200 * 100, 0, 100);
+        const bar = ap.firstElementChild;
+        if (bar) bar.style.width = pct.toFixed(0) + '%';
+        ap.classList.toggle('near', pct >= 80);
+      }
     }
   },
   pendingPartCount() {
@@ -3729,7 +3755,7 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v59 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v60 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
@@ -3746,7 +3772,7 @@ const UI = {
     const syns = this.activeSynergies();
     const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
     const lines = [
-      `⚔️ [스펠 포지 v59 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
+      `⚔️ [스펠 포지 v60 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
       syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
     ];
     (G.slots || []).forEach((s, i) => {
