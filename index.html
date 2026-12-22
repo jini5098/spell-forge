@@ -719,7 +719,7 @@ button:active{transform:scale(.97)}
   <button class="title-snd" id="btnTitleSound" type="button" aria-label="사운드 전환">🔊 ON</button>
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v63</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v64</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -3847,16 +3847,19 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v63 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v64 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
   activeSynergies() {
     const names = [];
     for (const s of (G.slots || [])) {
-      if (!s || !s.cores || !s.cores.length) continue;
-      const sk = buildSkill(s);
-      if (sk && sk.synergyName && !names.includes(sk.synergyName)) names.push(sk.synergyName);
+      const cs = slotCores(s);
+      if (!cs.length) continue;
+      const es = slotElems(s), rs = slotRunes(s);
+      for (const r of CODEX_RECIPES) {
+        if (recipeMatches(r, cs, es, rs) && !names.includes(r.name)) names.push(r.name);
+      }
     }
     return names;
   },
@@ -3864,16 +3867,19 @@ const UI = {
     const syns = this.activeSynergies();
     const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
     const lines = [
-      `⚔️ [스펠 포지 v63 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
+      `⚔️ [스펠 포지 v64 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
       syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
     ];
     (G.slots || []).forEach((s, i) => {
-      if (!s || !s.cores || !s.cores.length) return;
-      const sk = buildSkill(s);
+      const cs = slotCores(s);
+      if (!cs.length) return;
+      const sk = resolveSkill(s, i);
       if (!sk) return;
+      const es = slotElems(s), rs = slotRunes(s);
+      const synsHere = CODEX_RECIPES.filter((r) => recipeMatches(r, cs, es, rs)).map((r) => r.name);
       const dmg = Math.round((G.slotDmg && G.slotDmg[i]) || 0);
       const pct = totalDmg > 0 ? Math.round((dmg / totalDmg) * 100) : 0;
-      lines.push(`- 슬롯${i + 1}: ${sk.name}${sk.synergyName ? ` [${sk.synergyName}]` : ''} (딜 ${pct}%)`);
+      lines.push(`- 슬롯${i + 1}: ${sk.name}${synsHere.length ? ` [${synsHere.join(', ')}]` : ''} (딜 ${pct}%)`);
     });
     lines.push('🔗 https://jini5098.github.io/spell-forge/');
     const text = lines.join('\n');
