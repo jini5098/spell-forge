@@ -641,12 +641,19 @@ button:active{transform:scale(.97)}
 .mvp .mk{font-size:8.5px;letter-spacing:.18em;color:var(--gold);font-weight:900}
 .mvp .mn{font-size:13px;font-weight:900;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mvp .ms{margin-left:auto;font-size:10px;color:#ffe0a0;font-weight:900;white-space:nowrap}
-.mvp-bars{display:flex;height:7px;border-radius:999px;overflow:hidden;gap:2px;background:rgba(255,255,255,.05);margin:-4px 0 8px;padding:1px}
+.mvp-bars{display:flex;height:7px;border-radius:999px;overflow:hidden;gap:2px;background:rgba(255,255,255,.05);margin:-4px 0 6px;padding:1px}
 .mvp-bar{height:100%;border-radius:999px;min-width:6px;transition:width .25s ease}
 .mvp-bar.s0{background:linear-gradient(90deg,#ffd479,#ffb347)}
 .mvp-bar.s1{background:linear-gradient(90deg,#7dd3fc,#38bdf8)}
 .mvp-bar.s2{background:linear-gradient(90deg,#c084fc,#a855f7)}
 .mvp-bar.s3{background:linear-gradient(90deg,#6ee7b7,#10b981)}
+.mvp-legend{display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;margin:0 0 8px;font-size:10px;color:#cbd5e1}
+.mvp-leg{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.mvp-leg i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.mvp-leg i.s0{background:#ffb347}
+.mvp-leg i.s1{background:#38bdf8}
+.mvp-leg i.s2{background:#a855f7}
+.mvp-leg i.s3{background:#10b981}
 #gochart{display:block;width:100%;height:74px;border-radius:9px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.06);margin-bottom:8px}
 .go-badges{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
 .go-b{flex:1 1 30%;min-width:92px;padding:6px 8px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);text-align:center;font-size:11px;color:#cbd5e1}
@@ -712,7 +719,7 @@ button:active{transform:scale(.97)}
   <button class="title-snd" id="btnTitleSound" type="button" aria-label="사운드 전환">🔊 ON</button>
   <div class="best" id="bestbadge">최고 기록 <b>00:00</b></div>
   <div class="title-wrap">
-    <div class="kicker">2026 SAASKR GAME AWARDS · v62</div>
+    <div class="kicker">2026 SAASKR GAME AWARDS · v63</div>
     <h1 class="logo">SPELL<em>FORGE</em></h1>
     <div class="tag">부품을 조합해 <strong>나만의 공격</strong>을 벼려라.<br>끝없이 몰려오는 심연을 뚫고.</div>
     <div class="combo-demo">
@@ -876,6 +883,7 @@ button:active{transform:scale(.97)}
       </div>
       <div class="mvp" id="go-mvp"><span class="mk">MVP</span><span class="mn">—</span><span class="ms"></span></div>
       <div class="mvp-bars hidden" id="go-mvp-bars"></div>
+      <div class="mvp-legend hidden" id="go-mvp-legend"></div>
       <div class="gobuild" id="go-build"></div>
       <div class="go-badges" id="go-badges"></div>
       <canvas id="gochart" width="760" height="128"></canvas>
@@ -2366,7 +2374,10 @@ const UI = {
     const _readySyn = this.findReadyRecipes(9).length;
     const _rerollTxt = (G.rerolls || 0) > 0 ? ' · 리롤 <b>' + G.rerolls + '회</b>' : '';
     const _readyTxt = _readySyn > 0 ? ' · <span style="color:#fde047">✦조합가능 <b>' + _readySyn + '</b></span>' : '';
-    $('pausestats').innerHTML = '처치 <b>' + G.kills + '</b> · 레벨 <b>' + G.level + '</b> · DPS <b>' + Math.round(teamDps()) + '</b>' + _rerollTxt + '<br><span style="color:#a5b4fc">활성: ' + (_act ? _act.name : '없음') + '</span> · 시너지 <b>' + _syn + '/25</b>' + _readyTxt + ' · 업적 공<b>+' + _achPct + '%</b>';
+    const _bossRemTxt = (G.bossWave < BOSSES.length && Game.bossTime && Game.bossTime[G.bossWave] !== undefined)
+      ? ' · 보스 <b>' + Math.max(0, Math.ceil(Game.bossTime[G.bossWave] - G.time)) + '초</b> 후'
+      : (G.bossWave >= BOSSES.length ? ' · <span style="color:#fbbf24">무한 모드</span>' : '');
+    $('pausestats').innerHTML = '처치 <b>' + G.kills + '</b> · 레벨 <b>' + G.level + '</b> · DPS <b>' + Math.round(teamDps()) + '</b>' + _rerollTxt + _bossRemTxt + '<br><span style="color:#a5b4fc">활성: ' + (_act ? _act.name : '없음') + '</span> · 시너지 <b>' + _syn + '/25</b>' + _readyTxt + ' · 업적 공<b>+' + _achPct + '%</b>';
     const pc = $('btnPauseCraft');
     if (pc) {
       pc.textContent = _readySyn > 0
@@ -3502,20 +3513,30 @@ const UI = {
       const totSlotDmgBar = G.slotDmg ? G.slotDmg.reduce((a, b) => a + (b || 0), 0) : 0;
       if (totSlotDmgBar > 0) {
         const segs = [];
+        const legs = [];
         for (let i = 0; i < G.slotCount; i++) {
           const dmg = (G.slotDmg && G.slotDmg[i]) || 0;
           if (dmg <= 0) continue;
+          const pctRound = Math.round(dmg / totSlotDmgBar * 100);
           const pct = Math.max(3, Math.round((dmg / totSlotDmgBar) * 1000) / 10);
-          segs.push(`<i class="mvp-bar s${i % 4}" style="width:${pct}%" title="슬롯 ${i + 1} · ${Math.round(dmg / totSlotDmgBar * 100)}%"></i>`);
+          const awkMark = (G.awakened && G.awakened[i]) ? ' ⚡' : '';
+          segs.push(`<i class="mvp-bar s${i % 4}" style="width:${pct}%" title="슬롯 ${i + 1} · ${pctRound}%${awkMark}"></i>`);
+          legs.push(`<span class="mvp-leg"><i class="s${i % 4}"></i>슬롯${i + 1} <b>${pctRound}%</b>${awkMark}</span>`);
         }
         if (segs.length) {
           $('go-mvp-bars').innerHTML = segs.join('');
           $('go-mvp-bars').classList.remove('hidden');
+          if ($('go-mvp-legend')) {
+            $('go-mvp-legend').innerHTML = legs.join('');
+            $('go-mvp-legend').classList.remove('hidden');
+          }
         } else {
           $('go-mvp-bars').classList.add('hidden');
+          if ($('go-mvp-legend')) $('go-mvp-legend').classList.add('hidden');
         }
       } else {
         $('go-mvp-bars').classList.add('hidden');
+        if ($('go-mvp-legend')) $('go-mvp-legend').classList.add('hidden');
       }
     }
     const synCount = Object.keys((Codex && Codex.data && Codex.data.recipes) || {}).length;
@@ -3826,7 +3847,7 @@ const UI = {
     c.fillStyle = '#64748b'; c.font = '700 18px system-ui, sans-serif';
     c.fillText('jini5098.github.io/spell-forge', 64, 1134);
     c.textAlign = 'right';
-    c.fillText(`SPELL FORGE v62 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
+    c.fillText(`SPELL FORGE v63 · 업적 ${achDone}/6 (+${Achievements.bonusPct()}%)`, 836, 1134);
     c.textAlign = 'left';
     return cv.toDataURL('image/png');
   },
@@ -3843,7 +3864,7 @@ const UI = {
     const syns = this.activeSynergies();
     const totalDmg = (G.slotDmg || []).reduce((a, b) => a + b, 0);
     const lines = [
-      `⚔️ [스펠 포지 v62 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
+      `⚔️ [스펠 포지 v63 · ${G.lastRank || 'C'} 랭크] 생존 ${fmtTime(G.time || 0)} · 처치 ${G.kills || 0} · LV ${G.level || 1} · 최고 콤보 ${G.bestCombo || 0}`,
       syns.length ? `✨ 활성 시너지(${syns.length}종): ${syns.join(', ')}` : '✨ 활성 시너지: 기본 조합',
     ];
     (G.slots || []).forEach((s, i) => {
